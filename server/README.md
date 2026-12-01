@@ -5,13 +5,13 @@ The API and the sending worker. Python 3.12+, FastAPI, SQLite, and
 
 ## Run it locally
 
-```sh
-cd server
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
+In VS Code: **Run and Debug → Campaign → ▶**. It makes `.venv` at the top of the repository,
+installs everything and starts the app (see [VS Code Setup](../VS%20Code%20Setup.md)). The same
+from a terminal, at the top of the repository:
 
-campaign serve            # http://127.0.0.1:8080: set up your login and first account
-campaign create-api-key --name "local dev" --scopes "read write send"
+```sh
+node scripts/dev.mjs      # http://localhost:8080: set up your login and first account
+.venv/bin/campaign create-api-key --name "local dev" --scopes "read write send"
 ```
 
 ### Accounts and where data lives

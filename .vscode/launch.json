@@ -1,67 +1,116 @@
 {
-  // Debug Campaign: press F5 and pick one of these from the Run and Debug panel.
+  // Run and Debug (⇧⌘D): pick "Campaign" and press ▶ (or F5). Nothing to do first.
+  // The first run makes .venv and installs the packages (a minute or two); after that it
+  // starts in seconds. Everything shows in the Debug Console, and the browser opens at
+  // http://localhost:8080 when the server is ready. The sending worker runs inside the server.
+  // The "Server (Python breakpoints)" configurations stop at breakpoints in server/; use them
+  // once the first F5 has made .venv.
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Server (with sending worker)",
-      "type": "debugpy",
+      "name": "Campaign",
+      "type": "node",
       "request": "launch",
-      "module": "studioapps.campaign.cli",
-      "args": ["serve", "--port", "8080"],
+      "program": "${workspaceFolder}/scripts/dev.mjs",
       "cwd": "${workspaceFolder}",
-      "env": {
-        "CAMPAIGN_DATA_DIR": "${workspaceFolder}/data",
-        "CAMPAIGN_BASE_URL": "http://localhost:8080",
-        // Lets campaigns go to a local SMTP catcher such as Mailpit (docker compose up -d mailpit).
-        "CAMPAIGN_ALLOW_SMTP_SENDING": "1"
-      },
-      "preLaunchTask": "web: watch",
-      "justMyCode": true,
-      "console": "integratedTerminal",
-      // Opens Campaign in your browser as soon as the server is ready.
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "skipFiles": ["<node_internals>/**"],
       "serverReadyAction": {
-        "pattern": "Uvicorn running on",
-        "uriFormat": "http://localhost:8080",
+        "pattern": "Uvicorn running on https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
         "action": "openExternally"
       }
     },
     {
-      "name": "Server without worker",
+      "name": "Campaign (fresh install in data-fresh)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/dev.mjs",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "CAMPAIGN_PORT": "8081",
+        "CAMPAIGN_DATA_DIR": "${workspaceFolder}/data-fresh"
+      },
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "skipFiles": ["<node_internals>/**"],
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Server (Python breakpoints)",
       "type": "debugpy",
       "request": "launch",
       "module": "studioapps.campaign.cli",
       "args": ["serve", "--port", "8080"],
-      "cwd": "${workspaceFolder}",
+      "cwd": "${workspaceFolder}/server",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
       "env": {
+        "CAMPAIGN_WEB_WATCH": "1",
+        "CAMPAIGN_DATA_DIR": "${workspaceFolder}/data",
+        "CAMPAIGN_BASE_URL": "http://localhost:8080",
+        "CAMPAIGN_ALLOW_SMTP_SENDING": "1"
+      },
+      "console": "internalConsole",
+      "justMyCode": true,
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Server (Python breakpoints, no worker)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "studioapps.campaign.cli",
+      "args": ["serve", "--port", "8080"],
+      "cwd": "${workspaceFolder}/server",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "env": {
+        "CAMPAIGN_WEB_WATCH": "1",
         "CAMPAIGN_DATA_DIR": "${workspaceFolder}/data",
         "CAMPAIGN_BASE_URL": "http://localhost:8080",
         "CAMPAIGN_ALLOW_SMTP_SENDING": "1",
         "CAMPAIGN_WORKER": "0"
       },
-      "preLaunchTask": "web: watch",
-      "justMyCode": true,
-      "console": "integratedTerminal",
-      // Opens Campaign in your browser as soon as the server is ready.
-      "serverReadyAction": {
-        "pattern": "Uvicorn running on",
-        "uriFormat": "http://localhost:8080",
-        "action": "openExternally"
-      }
+      "console": "internalConsole",
+      "justMyCode": true
     },
     {
-      "name": "Worker only",
+      "name": "Worker only (Python breakpoints)",
       "type": "debugpy",
       "request": "launch",
       "module": "studioapps.campaign.cli",
       "args": ["worker"],
-      "cwd": "${workspaceFolder}",
+      "cwd": "${workspaceFolder}/server",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
       "env": {
         "CAMPAIGN_DATA_DIR": "${workspaceFolder}/data",
         "CAMPAIGN_BASE_URL": "http://localhost:8080",
         "CAMPAIGN_ALLOW_SMTP_SENDING": "1"
       },
-      "justMyCode": true,
-      "console": "integratedTerminal"
+      "console": "internalConsole",
+      "justMyCode": true
+    },
+    {
+      "name": "Tests: all",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "cwd": "${workspaceFolder}/server",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "console": "internalConsole",
+      "justMyCode": false
     },
     {
       "name": "Tests: this file",
@@ -70,11 +119,13 @@
       "module": "pytest",
       "args": ["-q", "${file}"],
       "cwd": "${workspaceFolder}/server",
-      "justMyCode": false,
-      "console": "integratedTerminal"
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "console": "internalConsole",
+      "justMyCode": false
     },
     {
-      "name": "Web app in Edge",
+      "name": "Web app in Edge (start Campaign first)",
       "type": "msedge",
       "request": "launch",
       "url": "http://localhost:8080",
@@ -83,20 +134,13 @@
       "sourceMaps": true
     },
     {
-      "name": "Web app in Chrome",
+      "name": "Web app in Chrome (start Campaign first)",
       "type": "chrome",
       "request": "launch",
       "url": "http://localhost:8080",
       "webRoot": "${workspaceFolder}/web/dist",
       "pathMapping": { "/src/": "${workspaceFolder}/web/src/" },
       "sourceMaps": true
-    }
-  ],
-  "compounds": [
-    {
-      "name": "Everything: server + web app in Edge",
-      "configurations": ["Server (with sending worker)", "Web app in Edge"],
-      "stopAll": true
     }
   ]
 }

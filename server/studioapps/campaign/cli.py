@@ -18,17 +18,45 @@ def _serve(args: argparse.Namespace) -> int:
     # Behind the installer's Caddy, the app is only reachable through the proxy, so it
     # trusts the proxy's X-Forwarded-For (for signup limits and consent records).
     trusted = env("TRUSTED_PROXIES", "127.0.0.1")
-    uvicorn.run(
-        "studioapps.campaign.app:create_app",
-        factory=True,
-        host=args.host,
-        port=args.port,
-        # Behind StudioHub the app checks the gateway's own address first, then believes its
-        # X-Forwarded-For (STUDIO_GATEWAY_IPS), so uvicorn mustn't rewrite the address before that.
-        proxy_headers=not Settings.from_env().hub,
-        forwarded_allow_ips=trusted,
-    )
+    from . import devweb
+
+    # In development (F5 in VS Code) the server also builds the web app as you save.
+    watcher = devweb.start_watch() if devweb.wanted() else None
+    if env("EXIT_WITH_LAUNCHER") == "1":
+        _exit_with_launcher()
+    try:
+        uvicorn.run(
+            "studioapps.campaign.app:create_app",
+            factory=True,
+            host=args.host,
+            port=args.port,
+            # Behind StudioHub the app checks the gateway's own address first, then believes its
+            # X-Forwarded-For (STUDIO_GATEWAY_IPS), so uvicorn mustn't rewrite the address first.
+            proxy_headers=not Settings.from_env().hub,
+            forwarded_allow_ips=trusted,
+        )
+    finally:
+        if watcher is not None:
+            devweb.stop(watcher)
     return 0
+
+
+def _exit_with_launcher() -> None:
+    """Shut down when the launcher that started us goes (scripts/dev.mjs, used by VS Code's F5).
+
+    The launcher holds our stdin open; when it stops, however it stops, stdin reaches its end
+    and we shut down as if Ctrl+C had been pressed, so the port is free for the next F5.
+    """
+    import _thread
+    import signal
+    import threading
+
+    def watch() -> None:
+        while sys.stdin.read(4096):
+            pass
+        _thread.interrupt_main(signal.SIGINT)
+
+    threading.Thread(target=watch, name="exit-with-launcher", daemon=True).start()
 
 
 def _backup(args: argparse.Namespace) -> int:

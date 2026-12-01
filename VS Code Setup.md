@@ -28,49 +28,48 @@ explains how the project fits together. For installing Campaign on a server, see
 ### With VS Code
 
 1. Clone the repository and open its folder in VS Code (the folder that contains `server`,
-   `web` and `.vscode`).
-2. Install the recommended extensions: Extensions view → search `@recommended` → install
-   **Python**, **Python Debugger** and **Ruff**.
-3. **Terminal → Run Task… → setup: everything (run once)**. This creates a Python virtual
-   environment in `.venv`, installs the server in editable mode with its development tools,
-   and installs the web app's packages.
-4. **Ctrl+Shift+P → Python: Select Interpreter →** the one in `.venv`.
+   `web` and `.vscode`). Install the recommended extensions if VS Code offers them.
+2. **Run and Debug** (⇧⌘D), pick **Campaign**, press ▶ (or F5).
+
+That's all. The first run makes `.venv` with the newest Python 3.12+ it finds, installs the
+server and its development tools, installs and builds the web app (a minute or two), then
+starts Campaign and opens http://localhost:8080. After that it starts in seconds, and it
+reinstalls by itself when `server/pyproject.toml` or `web/package-lock.json` changes.
 
 ### Without VS Code
 
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -e "server[dev]"        # Windows: .venv\Scripts\pip install -e "server[dev]"
-cd web && npm ci && cd ..
+node scripts/dev.mjs          # the same as F5: sets up if needed, then runs; Ctrl+C stops it
 ```
 
 ## Running and debugging
 
 ### With VS Code
 
-Open **Run and Debug** (Ctrl+Shift+D), pick a configuration, press **F5**.
+Open **Run and Debug** (⇧⌘D), pick a configuration, press ▶.
 
 | Configuration | What it does |
 | --- | --- |
-| **Server (with sending worker)** | The whole app at http://localhost:8080, under the Python debugger. Starts the **web: watch** task first, which rebuilds the web app whenever you save. |
-| **Server without worker** | The web server only. Use with **Worker only** to debug sending on its own. |
-| **Worker only** | The background sender that delivers campaigns. |
-| **Tests: this file** | Runs the open test file under the debugger. |
-| **Web app in Edge / Chrome** | Opens the app in a browser VS Code is attached to, so breakpoints in `web/src` work. Start the server first. |
-| **Everything: server + web app in Edge** | Both at once. |
+| **Campaign** | The whole app at http://localhost:8080, with its sending worker, after setting itself up if needed. The server rebuilds the web app as you save. Output is in the Debug Console. |
+| **Campaign (fresh install in data-fresh)** | The same on port 8081 with an empty `data-fresh/`, to try first-run setup. |
+| **Server (Python breakpoints)** | The server under the Python debugger, so breakpoints in `server/` stop. Use once **Campaign** has run once and made `.venv`. |
+| **Server (Python breakpoints, no worker)** | The web server only; use with **Worker only** to debug sending on its own. |
+| **Worker only (Python breakpoints)** | The background sender that delivers campaigns. |
+| **Tests: all** / **Tests: this file** | pytest under the debugger. |
+| **Web app in Edge / Chrome** | Opens the app in a browser VS Code is attached to, so breakpoints in `web/src` work. Start **Campaign** first. |
 
 The first time you open http://localhost:8080 you create a local account; you then land in
 **Get set up**. Local data (the SQLite database and uploaded images) lives in `./data`, which
 Git ignores. Delete that folder for a fresh start.
 
-- Python changes need a restart (**Ctrl+Shift+F5**).
+- Python changes need a restart (**⇧⌘F5**).
 - Web changes rebuild on save; refresh the browser.
 
 ### Without VS Code
 
 ```sh
-cd web && npm run dev &                 # rebuilds web/dist on change
-cd .. && .venv/bin/campaign serve     # http://localhost:8080, data in ./data
+node scripts/dev.mjs                    # sets up if needed, then runs; Ctrl+C stops it
+.venv/bin/campaign serve                # or run the server yourself (data in ./data)
 ```
 
 `campaign --help` lists the other commands: `worker`, `migrate`, `backup`,
@@ -78,7 +77,7 @@ cd .. && .venv/bin/campaign serve     # http://localhost:8080, data in ./data
 
 ### Settings for local runs
 
-The server is configured with environment variables; the VS Code configurations set the
+The server is configured with environment variables; **Campaign** (scripts/dev.mjs) sets the
 first three.
 
 | Variable | Default | Meaning |
@@ -237,10 +236,11 @@ checks, publishes the image and creates the release.
 
 | Problem | Fix |
 | --- | --- |
-| *No module named studioapps* | Select the `.venv` interpreter (Ctrl+Shift+P → Python: Select Interpreter). |
-| *Address already in use* | Something else has port 8080. Stop it, or change the port in `.vscode/launch.json`, including `CAMPAIGN_BASE_URL`. |
-| The page is blank, or says the web app hasn't been built | The web task failed: look for `[ERROR]` in its terminal tab, or run `npm run build` in `web/`. |
+| *No module named studioapps* | Run **Campaign** once so it makes `.venv`; for the Python-breakpoint configurations, the interpreter is `.venv`'s. |
+| *Address already in use* | Something else has port 8080 (perhaps a run that's still going). Stop it, or set `CAMPAIGN_PORT` in the **Campaign** configuration's `env`. |
+| The page is blank, or says the web app hasn't been built | Look for `[web]` errors in the Debug Console, or run `npm run build` in `web/`. |
 | Style changes don't show | Refresh the browser with Ctrl+F5, which bypasses the cache. |
 | VS Code doesn't list the Campaign tasks | You opened the wrong folder: it must contain `.vscode`. Then Developer: Reload Window. |
 | Campaigns don't send locally | Check Mailpit is running and set up in Settings, and that the server was started with `CAMPAIGN_ALLOW_SMTP_SENDING=1`. |
-| Python packages fail to install on Windows | Check you're on Python 3.12+ (`py -3.12 --version`). If a package needs Rust or a compiler, report it. |
+| Python packages fail to install | A new Python may not have every package built for it yet. Delete `.venv` and run with an older one: `python3.14 scripts/dev_setup.py`, then F5. |
+| Setup needs redoing | Delete `.venv` (and `web/node_modules`) and press F5. |

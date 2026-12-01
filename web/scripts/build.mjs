@@ -1,6 +1,7 @@
 // Builds the web app into dist/, which the Campaign server serves.
 //   node scripts/build.mjs           production build (minified)
 //   node scripts/build.mjs --watch   rebuild on change; run `campaign serve` alongside
+//   --with-parent                    (used by the server's dev watcher) stop when the server stops
 import { build, context } from 'esbuild';
 import { watch as watchFile } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
@@ -24,6 +25,10 @@ const STATIC = [['index.html', 'dist/index.html'], ['src/styles.css', 'dist/styl
 await mkdir('dist', { recursive: true });
 for (const [from, to] of STATIC) await copyFile(from, to);
 if (watch) {
+  if (process.argv.includes('--with-parent')) {
+    // The server holds our stdin open; when it exits, however it exits, stdin closes.
+    process.stdin.on('end', () => process.exit(0)).on('close', () => process.exit(0)).resume();
+  }
   await (await context(options)).watch();
   // esbuild only watches the code, so copy the page and styles again whenever they change.
   for (const [from, to] of STATIC) {
