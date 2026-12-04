@@ -1,26 +1,70 @@
-# Publishes a release when a version tag is pushed (e.g. git tag -a v0.7.0 && git push origin v0.7.0):
-#   1. runs all the checks (ci.yml);
-#   2. builds the image for Intel/AMD and ARM servers and pushes it to GHCR,
-#      tagged 0.7.0, 0.7, latest (and from 1.0 on, the major version too, e.g. 1);
-#      a pre-release tag like v1.0.0-rc.1 gets only its own version tag, never latest;
-#   3. creates a GitHub release with install.sh and its SHA-256 checksum attached.
+# Publishes a release, started either way:
+#   - from the browser: Actions → Release → Run workflow, on main, with the version (e.g. 0.10.0);
+#     the release creates the tag v0.10.0 on that commit;
+#   - or by pushing a version tag (git tag -a v0.10.0 && git push origin v0.10.0).
+# Then it:
+#   1. checks the version is the one in server/pyproject.toml and isn't released yet;
+#   2. runs all the checks (ci.yml);
+#   3. builds the image for Intel/AMD and ARM servers and pushes it to GHCR,
+#      tagged 0.10.0, 0.10, latest (and from 1.0 on, the major version too, e.g. 1);
+#      a pre-release version like 1.0.0-rc.1 gets only its own version tag, never latest;
+#   4. creates a GitHub release with install.sh and its SHA-256 checksum attached.
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, as in server/pyproject.toml (e.g. 0.10.0)"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 env:
+  # v0.10.0: the pushed tag, or "v" + the version typed into Run workflow.
+  TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
   IMAGE: ghcr.io/${{ github.repository_owner }}/campaign
   # Installs from before the rename to Campaign pull this name (their .env names it until the
   # installer is run again), so each release is pushed under it too.
   OLD_IMAGE: ghcr.io/${{ github.repository_owner }}/mailstudio
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: The version is the one in the code, and not released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${TAG#v}
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$version' isn't a version like 0.10.0 or 1.0.0-rc.1"; exit 1
+          fi
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF != refs/heads/main ]]; then
+            echo "::error::Run it on main (Use workflow from: main), not ${GITHUB_REF#refs/heads/}"; exit 1
+          fi
+          code=$(sed -n 's/^version = "\(.*\)"$/\1/p' server/pyproject.toml)
+          if [[ $code != "$version" ]]; then
+            echo "::error::server/pyproject.toml says $code, not $version. Set the version first (see install/README.md)."; exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$TAG is already released"; exit 1
+          fi
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::The tag $TAG already exists; push it again, or delete it first"; exit 1
+          fi
+
   checks:
+    needs: version
     uses: ./.github/workflows/ci.yml
 
   image:
@@ -45,10 +89,10 @@ jobs:
             ${{ env.IMAGE }}
             ${{ env.OLD_IMAGE }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
-            type=raw,value=latest,enable=${{ !contains(github.ref, '-') }}
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=semver,pattern={{major}},value=${{ env.TAG }},enable=${{ !startsWith(env.TAG, 'v0.') }}
+            type=raw,value=latest,enable=${{ !contains(env.TAG, '-') }}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -74,7 +118,6 @@ jobs:
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           sum=$(cut -d' ' -f1 install.sh.sha256)
           version=${TAG#v}
@@ -93,5 +136,6 @@ jobs:
             echo
             echo "install.sh SHA-256: \`${sum}\`"
           } > notes.md
-          gh release create "$TAG" install.sh install.sh.sha256 \
+          # --target: from Run workflow the tag doesn't exist yet, so it's made on this commit.
+          gh release create "$TAG" install.sh install.sh.sha256 --target "$GITHUB_SHA" \
             --title "Campaign ${version}" --notes-file notes.md $prerelease

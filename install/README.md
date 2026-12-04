@@ -62,15 +62,16 @@ your data and settings.
 
 ### Releasing
 
-```sh
-# 1. Set the version in server/pyproject.toml, server/studioapps/campaign/__init__.py and web/package.json
-git commit -am "Version 0.8.0" && git push
-# 2. Tag it; pushing the tag starts .github/workflows/release.yml
-git tag -a v0.8.0 -m "Campaign 0.8.0"
-git push origin v0.8.0
-```
+1. Set the version in `server/pyproject.toml`, `server/studioapps/campaign/__init__.py` and
+   `web/package.json`, and get it onto `main`.
+2. Start the release, either way:
+   - **In the browser:** GitHub → Actions → **Release** → **Run workflow**, keep *Use workflow
+     from* on `main`, type the version (`0.8.0`, no `v`) and run it. The release makes the tag
+     `v0.8.0` on that commit.
+   - **From a terminal:** `git tag -a v0.8.0 -m "Campaign 0.8.0" && git push origin v0.8.0`.
 
-The release workflow runs all the checks (`ci.yml`), builds the image for amd64 and arm64,
+The release workflow first checks the version matches `server/pyproject.toml` and isn't released
+yet, then runs all the checks (`ci.yml`), builds the image for amd64 and arm64,
 pushes it to `ghcr.io/studioappsorg/campaign` (tags `0.8.0`, `0.8`, `latest`, and from 1.0 on also
 the major version, `1`), then creates a GitHub release with `install.sh` and its SHA-256
 checksum attached. A tag with a suffix, like `v1.0.0-rc.1`, becomes a pre-release and never
@@ -80,8 +81,10 @@ Package settings → Change visibility.
 The installer runs `:latest` until 1.0. At 1.0, change `DEFAULT_IMAGE` in `install.sh` to `:1`.
 Existing installs keep the image named in their `/opt/campaign/.env` (or `/opt/mailstudio/.env`).
 
-If a release build fails before anyone has installed it, move the tag to the fixed commit:
-`git tag -d v0.8.0 && git push origin :refs/tags/v0.8.0`, then tag and push again.
+If a release build fails, it fails before the release (and, from Run workflow, the tag) is made:
+fix it on `main` and run it again. If a tag you pushed points at the broken commit, delete it
+first: `git tag -d v0.8.0 && git push origin :refs/tags/v0.8.0` (or on GitHub, Tags → the tag →
+Delete).
 
 ### getstudioapps.com/mail
 
