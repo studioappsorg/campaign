@@ -229,7 +229,8 @@ pdfplumber and pypdf): `cd docs/book && python render.py && mv The-Campaign-Book
 
 See [install/README.md](install/README.md#releasing). In short: set the version in
 `server/pyproject.toml`, `server/studioapps/campaign/__init__.py` and `web/package.json`, commit,
-then `git tag -a v0.8.0 -m "Campaign 0.8.0" && git push origin v0.8.0`. GitHub runs the
+then on GitHub run Actions → **Release** → **Run workflow** with `0.8.0` (or
+`git tag -a v0.8.0 -m "Campaign 0.8.0" && git push origin v0.8.0`). GitHub runs the
 checks, publishes the image and creates the release.
 
 ## When something goes wrong
