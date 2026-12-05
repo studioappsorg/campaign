@@ -1,0 +1,157 @@
+"""The business details shared with StudioHub (StudioHub-Functional-Design.md §5).
+
+Campaign keeps its own settings groups (business, sender, brand, the sending service) and
+its screens work on those, standalone exactly as before. Behind the hub:
+
+- the hub sends the `profile`, `branding`, `regional`, `sending` and `roles` sections it holds
+  (`PUT /_studio/accounts/{a}/settings`, or pulled on start-up and hourly). They're stored in
+  `shared_settings`, marked "from StudioHub", and copied into Campaign's own groups, so
+  everything that reads those (footers, the sender, test sends, bulk sending) uses them;
+- the Business and Sender cards show those fields locked, with "Change in StudioHub";
+- bulk sending starts out using the hub's `sending` section when no sending service has been
+  chosen in Campaign. Choosing one in Campaign keeps it (design §5.3).
+
+Out of the hub (STUDIO_HUB=off), the "from StudioHub" mark is ignored, so the last values
+the hub sent are editable again.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import Any
+
+from studioapps.settings import Branding, Profile, Sending, SettingsStore
+
+from .document import Brand
+from .repositories import settings as groups
+
+USES = ["profile", "branding", "regional", "sending", "roles"]
+CHANGE_IN_HUB = "/business"
+_PROVIDER_FROM_HUB = "provider_from_hub"
+
+
+def store(conn: sqlite3.Connection) -> SettingsStore:
+    return SettingsStore(conn)
+
+
+def locked(conn: sqlite3.Connection, hub_mode: bool) -> dict[str, str | None]:
+    """Campaign's groups the hub owns right now, with where to change them."""
+    s = store(conn)
+    return {
+        "business": CHANGE_IN_HUB if s.locked("profile", hub_mode=hub_mode) else None,
+        "sender": f"{CHANGE_IN_HUB}/sending" if s.locked("sending", hub_mode=hub_mode) else None,
+    }
+
+
+# --------------------------------------------------------------------------- Campaign → shared
+
+
+def offered(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """Campaign's own values as shared sections, for the hub to offer when Campaign joins (§5.4)."""
+    found: dict[str, dict[str, Any]] = {}
+    business = groups.get_group(conn, "business", groups.Business)
+    if business.name or business.address:
+        lines = [line.strip() for line in business.address.splitlines() if line.strip()]
+        found["profile"] = {
+            "business_name": business.name,
+            "address": {"line1": lines[0][:200] if lines else "", "line2": ", ".join(lines[1:])[:200]},
+        }
+    sender = groups.get_group(conn, "sender", groups.Sender)
+    smtp = groups.get_group(conn, "smtp", groups.Smtp)
+    if sender.from_email or smtp.host:
+        found["sending"] = {
+            "method": "smtp" if smtp.host else "",
+            "from_name": sender.from_name,
+            "from_email": sender.from_email or "",
+            "reply_to": sender.reply_to or "",
+            "smtp": {"host": smtp.host, "port": smtp.port, "security": smtp.security,
+                     "username": smtp.username, "password": smtp.password},
+        }  # fmt: skip
+    brand = groups.get_group(conn, "brand", Brand)
+    if brand.logo:
+        found["branding"] = {"logo_light": brand.logo, "accent": brand.light.accent}
+    for name, value in store(conn).all().items():
+        found.setdefault(name, value)
+    return found
+
+
+# --------------------------------------------------------------------------- shared → Campaign
+
+
+def apply(conn: sqlite3.Connection, sections: dict[str, dict[str, Any]], version: int) -> list[str]:
+    """Store what the hub sent and copy it into Campaign's own groups. Call inside a transaction."""
+    changed = store(conn).apply_from_hub({k: v for k, v in sections.items() if k in USES}, version)
+    s = store(conn)
+    if "profile" in changed:
+        profile: Profile = s.get("profile")
+        address = profile.address.lines()
+        if profile.address.country:
+            address.append(profile.address.country)
+        groups.put_group(
+            conn,
+            "business",
+            groups.Business(name=profile.trading_name or profile.business_name, address="\n".join(address)),
+        )
+    if "sending" in changed:
+        _sending(conn, s.get("sending"))
+    if "branding" in changed:
+        branding: Branding = s.get("branding")
+        brand = groups.get_group(conn, "brand", Brand)
+        updates: dict[str, Any] = {}
+        if branding.logo_light:
+            updates["logo"] = branding.logo_light
+        if branding.accent:
+            updates["light"] = brand.light.model_copy(
+                update={"accent": branding.accent, "link": branding.accent}
+            )
+        if updates:
+            groups.put_group(conn, "brand", brand.model_copy(update=updates))
+    return changed
+
+
+def _sending(conn: sqlite3.Connection, sending: Sending) -> None:
+    groups.put_group(
+        conn,
+        "sender",
+        groups.Sender(from_name=sending.from_name, from_email=sending.from_email, reply_to=sending.reply_to),
+    )
+    if sending.method == "smtp" and sending.smtp.host:
+        smtp = sending.smtp
+        groups.put_group(
+            conn,
+            "smtp",
+            groups.Smtp(host=smtp.host, port=smtp.port, username=smtp.username, password=smtp.password,
+                        security=smtp.security),
+        )  # fmt: skip
+    # Bulk sending starts out with the hub's setup, unless the owner chose a service here.
+    chosen = groups.get_group(conn, "provider", groups.ProviderChoice).active
+    if chosen and not groups.get_value(conn, _PROVIDER_FROM_HUB):
+        return
+    active = ""
+    if sending.method == "smtp" and sending.smtp.host:
+        smtp = sending.smtp
+        relay = groups.get_group(conn, "relay", groups.RelaySettings)
+        groups.put_group(
+            conn,
+            "relay",
+            relay.model_copy(update={"host": smtp.host, "port": smtp.port, "username": smtp.username,
+                                     "password": smtp.password, "security": smtp.security}),
+        )  # fmt: skip
+        active = "smtp"
+    elif sending.method == "provider" and sending.provider.name == "postmark" and sending.provider.api_key:
+        postmark = groups.get_group(conn, "postmark", groups.PostmarkSettings)
+        groups.put_group(
+            conn, "postmark", postmark.model_copy(update={"server_token": sending.provider.api_key})
+        )
+        active = "postmark"
+    elif sending.method == "provider" and sending.provider.name == "smtp2go" and sending.provider.api_key:
+        groups.put_group(conn, "smtp2go", groups.Smtp2goSettings(api_key=sending.provider.api_key))
+        active = "smtp2go"
+    if active:
+        groups.put_group(conn, "provider", groups.ProviderChoice(active=active))  # type: ignore[arg-type]
+        groups.put_value(conn, _PROVIDER_FROM_HUB, True)
+
+
+def chose_own_provider(conn: sqlite3.Connection) -> None:
+    """The owner picked a sending service in Campaign: the hub's no longer replaces it."""
+    groups.put_value(conn, _PROVIDER_FROM_HUB, False)

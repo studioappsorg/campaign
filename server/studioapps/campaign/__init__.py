@@ -1,3 +1,3 @@
 """StudioApps Campaign: self-hosted email campaigns without the marketing machinery."""
 
-__version__ = "0.10.1"
+__version__ = "0.11.0"

@@ -637,3 +637,10 @@ details.guide p, details.guide li { font-size: 14px; }
 .table__actions { white-space: nowrap; }
 .auth__form { display: flex; flex-direction: column; gap: 16px; }
 .form-card h3 { margin: 20px 0 10px; font-size: 15px; }
+
+/* Settings for non-owners, and fields StudioHub holds (0.11) */
+.app-bar__link--disabled { opacity: .55; cursor: not-allowed; }
+.gate { display: flex; gap: 10px; align-items: center; padding: 16px 18px; border: 1px solid var(--ui-border); border-radius: 10px; }
+.locked { border: 0; padding: 0; margin: 0; min-width: 0; }
+.locked__why { margin: 8px 0 0; font-size: 14px; }
+.locked__hub { color: var(--ui-accent-text); }

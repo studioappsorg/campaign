@@ -50,9 +50,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             thread = threading.Thread(target=worker.run, args=(stop,), name="campaign-worker", daemon=True)
             thread.start()
         if settings.hub:
-            from .hub import report_started
+            from .hub import keep_settings_current, report_started
 
             threading.Thread(target=report_started, args=(settings,), daemon=True).start()
+            if settings.run_worker:  # the business details from the hub, on start-up and hourly
+                threading.Thread(
+                    target=keep_settings_current, args=(settings, stop), name="campaign-settings", daemon=True
+                ).start()
         yield
         stop.set()
         if thread is not None:
