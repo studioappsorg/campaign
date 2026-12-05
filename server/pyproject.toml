@@ -18,7 +18,7 @@ dependencies = [
   "dnspython>=2.6",
   "Pillow>=10.4",
   # Shared business settings and the mail sender (StudioHub F2). From the tag's archive, so no git is needed.
-  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.2.0.tar.gz#subdirectory=python",
+  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.2.1.tar.gz#subdirectory=python",
 ]
 
 [project.optional-dependencies]
@@ -59,8 +59,3 @@ python_version = "3.12"
 strict = true
 packages = ["studioapps.campaign"]
 explicit_package_bases = true
-
-[[tool.mypy.overrides]]
-# studioapps-common 0.2.0 marks only studioapps.common as typed; its other modules are typed too.
-module = ["studioapps.settings.*", "studioapps.mail.*", "studioapps.settings", "studioapps.mail"]
-follow_untyped_imports = true
