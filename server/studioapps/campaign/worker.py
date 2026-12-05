@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from . import bounces, mailer, render, tokens
+from . import bounces, hubevents, mailer, render, tokens
 from .config import Place, Settings
 from .db import connect, now, transaction
 from .document import Document, check_sections
@@ -380,12 +380,21 @@ class Worker:
     def finish_campaigns(self) -> int:
         stamp = iso(self.clock())
         with transaction(self.conn):
-            return self.conn.execute(
+            finished = self.conn.execute(
                 "UPDATE campaigns SET status = 'sent', sent_at = ?, updated_at = ? WHERE status = 'sending'"
                 " AND NOT EXISTS (SELECT 1 FROM send_jobs j WHERE j.campaign_id = campaigns.id"
-                "                 AND j.status IN ('queued', 'claimed', 'sending'))",
+                "                 AND j.status IN ('queued', 'claimed', 'sending'))"
+                " RETURNING id, name",
                 (stamp, now()),
-            ).rowcount
+            ).fetchall()
+        for row in finished:
+            sent = self.conn.execute(
+                "SELECT COUNT(*) FROM send_jobs WHERE campaign_id = ? AND status = 'sent'", (row["id"],)
+            ).fetchone()[0]
+            hubevents.emit(self.app, self.where.account_id, "campaign.sent", f"sent-{row['id']}",
+                           {"id": row["id"], "name": row["name"], "recipients": sent},
+                           link=f"/campaigns/{row['id']}/report")  # fmt: skip
+        return len(finished)
 
 
 def build_snapshot(
