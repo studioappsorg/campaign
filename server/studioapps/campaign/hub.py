@@ -43,6 +43,7 @@ from .auth import ALL_SCOPES, Principal
 from .config import ACCOUNT_NAME, HUB_ACCOUNT_NAMES, Settings, valid_account_id
 from .db import connect, migrate_account, now, transaction
 from .errors import ProblemError, not_found, problem_response
+from .home import STATS as HOME_STATS
 from .ids import new_id
 
 log = logging.getLogger("studioapps.campaign")
@@ -76,6 +77,10 @@ MANIFEST: dict[str, Any] = {
             "returns": ["id"],
         }
     ],
+    # Contract 2: StudioHub's Home (design §7): figures, things needing attention, activity.
+    "stats": [{**s, "link": f"/{SLUG}{s['link']}"} for s in HOME_STATS],
+    "attention": True,
+    "events": [{"type": "campaign.sent", "summary": "{name} sent to {recipients} people", "feed": True}],
 }
 
 ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
@@ -582,6 +587,28 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
             main.close()
         ensure_account(settings, account_id, account)
         return connect(tenancy.place(settings, account_id).database_path)
+
+    @router.get("/accounts/{account}/stats", dependencies=signed)
+    def get_stats(account: str) -> dict[str, Any]:
+        """Figures for StudioHub's Home."""
+        from . import home
+
+        conn = account_db(account)
+        try:
+            return {"stats": home.stats(conn)}
+        finally:
+            conn.close()
+
+    @router.get("/accounts/{account}/attention", dependencies=signed)
+    def get_attention(account: str, user: str = "") -> dict[str, Any]:
+        """What needs attention. Everyone with access to Campaign sees the same."""
+        from . import home
+
+        conn = account_db(account)
+        try:
+            return {"items": home.attention(conn, settings.base_path)}
+        finally:
+            conn.close()
 
     @router.get("/accounts/{account}/settings", dependencies=signed)
     def get_settings(account: str) -> dict[str, Any]:
