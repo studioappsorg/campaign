@@ -57,7 +57,7 @@ MANIFEST: dict[str, Any] = {
     "slug": SLUG,
     "name": "Campaign",
     "version": __version__,
-    "contract": 1,
+    "contract": 2,
     "roles": ROLES,
     "default_role": "user",
     "port": 8080,
@@ -66,6 +66,16 @@ MANIFEST: dict[str, Any] = {
     "public_paths": ["/u/", "/c/", "/f/", "/v/", "/webhooks/", "/assets/", "/social/"],
     # Scripts may call the API with one of the account's own API keys.
     "api_paths": ["/api/v1/"],
+    # Contract 2: the shared business settings it uses, and Notifications for other apps' email.
+    "uses_settings": ["profile", "branding", "regional", "sending", "roles"],
+    "actions": [
+        {
+            "id": "notifications.send",
+            "name": "Send an email in your brand",
+            "input": {"type": "object", "required": ["message"]},
+            "returns": ["id"],
+        }
+    ],
 }
 
 ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
@@ -396,6 +406,69 @@ class Provision(BaseModel):
     account_id: Annotated[str, Field(min_length=5, max_length=40)]
 
 
+class SharedSettings(BaseModel):
+    """What `PUT /_studio/accounts/{a}/settings` carries (StudioHub's business.document)."""
+
+    model_config = ConfigDict(extra="ignore")
+    version: int
+    settings: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    mail_through_hub: bool = True
+
+
+class Notify(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    message: dict[str, Any]
+    from_app: dict[str, Any] | None = None
+
+
+def apply_settings(conn: sqlite3.Connection, document: dict[str, Any]) -> list[str]:
+    from . import shared
+
+    with transaction(conn):
+        return shared.apply(conn, document.get("settings") or {}, int(document["version"]))
+
+
+def pull_settings(settings: Settings) -> int:
+    """Ask the hub for each account's settings, sending the last version seen (design §5.2).
+    Runs on start-up and hourly; catches anything a push missed while Campaign was down."""
+    from . import shared
+
+    if not settings.hub_url or not settings.app_credential:
+        return 0
+    main = connect(settings.database_path)
+    try:
+        accounts = main.execute(
+            "SELECT id, hub_username FROM accounts WHERE status = 'active' AND hub_username IS NOT NULL"
+        ).fetchall()
+    finally:
+        main.close()
+    pulled = 0
+    for row in accounts:
+        conn = connect(tenancy.place(settings, row["id"]).database_path)
+        try:
+            seen = shared.store(conn).hub_version()
+            query = f"?version={seen}" if seen is not None else ""
+            answer = _get_json(
+                f"{settings.hub_url}/_hub/api/apps/{SLUG}/accounts/{quote(row['hub_username'])}/settings{query}",
+                settings.app_credential,
+            )
+            if answer.get("changed"):
+                apply_settings(conn, answer)
+                pulled += 1
+        except Exception:
+            log.warning("Couldn't get %s's settings from StudioHub", row["hub_username"], exc_info=True)
+        finally:
+            conn.close()
+    return pulled
+
+
+def keep_settings_current(settings: Settings, stop: threading.Event, every: float = 3600) -> None:
+    while True:
+        pull_settings(settings)
+        if stop.wait(every):
+            return
+
+
 def _remove_member(main: sqlite3.Connection, account_id: str, hub_id: str) -> None:
     main.execute(
         "DELETE FROM account_members WHERE account_id = ?"
@@ -500,6 +573,55 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         finally:
             main.close()
         return {"users": len(people)}
+
+    def account_db(account: str) -> sqlite3.Connection:
+        main = main_db()
+        try:
+            account_id = account_by_name(main, account)
+        finally:
+            main.close()
+        ensure_account(settings, account_id, account)
+        return connect(tenancy.place(settings, account_id).database_path)
+
+    @router.get("/accounts/{account}/settings", dependencies=signed)
+    def get_settings(account: str) -> dict[str, Any]:
+        """Campaign's own business details, for the hub to offer when Campaign joins (§5.4)."""
+        from . import shared
+
+        conn = account_db(account)
+        try:
+            return {"settings": shared.offered(conn), "version": shared.store(conn).hub_version()}
+        finally:
+            conn.close()
+
+    @router.put("/accounts/{account}/settings", dependencies=signed)
+    def put_settings(account: str, body: SharedSettings) -> dict[str, Any]:
+        """The hub's values, stored "from StudioHub" and used by Campaign's own settings."""
+        conn = account_db(account)
+        try:
+            return {"changed": apply_settings(conn, body.model_dump())}
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{account}/actions/notifications.send", dependencies=signed)
+    def notify(
+        account: str, body: Notify, idempotency_key: Annotated[str | None, Header()] = None
+    ) -> dict[str, Any]:
+        """An email another app sent through the hub, sent here in the account's brand."""
+        from studioapps.mail import MailError, Message
+
+        from . import transactional
+
+        if not idempotency_key or len(idempotency_key) > 100:
+            raise ProblemError(422, "idempotency-key", "An Idempotency-Key header is needed")
+        conn = account_db(account)
+        try:
+            with transaction(conn):
+                return transactional.hand_over(conn, idempotency_key, Message.from_json(body.message))
+        except (MailError, TypeError) as exc:
+            raise ProblemError(422, "bad-message", f"That message can't be sent: {exc}") from exc
+        finally:
+            conn.close()
 
     @router.get("/accounts/{account}/local-users", dependencies=signed)
     def local_users(account: str) -> dict[str, Any]:

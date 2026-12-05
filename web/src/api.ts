@@ -417,6 +417,8 @@ export interface Settings {
   base_url: string;
   /** Where this account's public pages are: sign-up forms, unsubscribe, webhooks. */
   public_base: string;
+  /** Behind StudioHub: groups the hub holds, with the hub page to change them on. */
+  locked?: { business: string | null; sender: string | null };
 }
 
 export type ProviderName = 'postmark' | 'mailgun' | 'smtp2go' | 'authsmtp' | 'smtp' | 'ses';

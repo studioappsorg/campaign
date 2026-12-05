@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-campaign"
-version = "0.10.1"
+version = "0.11.0"
 description = "Self-hosted email campaigns without the marketing machinery"
 readme = "README.md"
 license = "MIT"
@@ -17,6 +17,8 @@ dependencies = [
   "cryptography>=43",
   "dnspython>=2.6",
   "Pillow>=10.4",
+  # Shared business settings and the mail sender (StudioHub F2). From the tag's archive, so no git is needed.
+  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.2.1.tar.gz#subdirectory=python",
 ]
 
 [project.optional-dependencies]

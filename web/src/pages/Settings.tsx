@@ -5,6 +5,8 @@ import { api, type DomainCheck, type SendingAccount, type Settings } from '../ap
 import { Button, Checkbox, CopyText, describe, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
 import { useIsOwner } from '../session';
 import { AccountCard } from './Accounts';
+import { SETTINGS_REASON } from '../nav';
+import { HubLock } from '../hublock';
 import { BounceCard, providerName, SendingServiceCard } from './SendingService';
 
 const SES_REGIONS: Array<[string, string]> = [
@@ -29,7 +31,9 @@ export function SettingsPage() {
     return (
       <>
         <PageHeader title="Settings" />
-        <Notice>Only this account’s owners can change its settings. Ask one of them (they’re listed under Users).</Notice>
+        <div class="gate" role="status">
+          <span aria-hidden="true">🔒</span> {SETTINGS_REASON}
+        </div>
       </>
     );
   }
@@ -88,9 +92,11 @@ export function BusinessCard({ settings, onSaved }: { settings: Settings; onSave
       <p class="muted">Shown at the bottom of every email. Anti-spam laws require a real postal address.</p>
       {error && <Notice tone="error">{error}</Notice>}
       {done.saved && <Notice tone="success">Saved.</Notice>}
-      <Field label="Business name" value={name} onValue={setName} />
-      <TextArea label="Postal address" value={address} onValue={setAddress} rows={3} placeholder="12 High Street, Fremantle WA 6160" />
-      <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
+      <HubLock at={settings.locked?.business}>
+        <Field label="Business name" value={name} onValue={setName} />
+        <TextArea label="Postal address" value={address} onValue={setAddress} rows={3} placeholder="12 High Street, Fremantle WA 6160" />
+      </HubLock>
+      {!settings.locked?.business && <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save</Button></div>}
     </form>
   );
 }
@@ -104,7 +110,7 @@ export function SenderCard({ settings, onSaved }: { settings: Settings; onSaved?
   const { busy, error, onSubmit } = useSubmit(async () => {
     done.clear();
     await api('/settings', 'PATCH', {
-      sender: { from_name: fromName, from_email: fromEmail || null, reply_to: replyTo || null },
+      ...(settings.locked?.sender ? {} : { sender: { from_name: fromName, from_email: fromEmail || null, reply_to: replyTo || null } }),
       sending: { rate_per_second: Math.max(1, Math.min(200, Math.round(Number(rate)) || 10)) },
     });
     done.mark();
@@ -116,11 +122,13 @@ export function SenderCard({ settings, onSaved }: { settings: Settings; onSaved?
       <p class="muted">Who new campaigns come from. You can change it for each campaign.</p>
       {error && <Notice tone="error">{error}</Notice>}
       {done.saved && <Notice tone="success">Saved.</Notice>}
-      <div class="form-grid">
-        <Field label="From name" value={fromName} onValue={setFromName} placeholder="Fremantle Bakery" />
-        <Field label="From address" type="email" value={fromEmail} onValue={setFromEmail} placeholder="news@yourbakery.com.au" />
-      </div>
-      <Field label="Replies go to (optional)" type="email" value={replyTo} onValue={setReplyTo} hint="Leave empty to receive replies at the from address." />
+      <HubLock at={settings.locked?.sender}>
+        <div class="form-grid">
+          <Field label="From name" value={fromName} onValue={setFromName} placeholder="Fremantle Bakery" />
+          <Field label="From address" type="email" value={fromEmail} onValue={setFromEmail} placeholder="news@yourbakery.com.au" />
+        </div>
+        <Field label="Replies go to (optional)" type="email" value={replyTo} onValue={setReplyTo} hint="Leave empty to receive replies at the from address." />
+      </HubLock>
       <Field label="Emails per second" type="number" value={rate} onValue={setRate}
              hint="Keep this at or below your sending service's limit (Amazon SES starts new accounts at 14)." />
       <div class="actions"><Button type="submit" variant="primary" busy={busy}>Save</Button></div>

@@ -93,6 +93,8 @@ class Worker:
         self.batch_size = batch_size
         self.conn = connect(where.database_path)
         self._provider: Provider | None = None
+        self.mail_sender: Any = None
+        """For tests: what sends Notifications instead of the account's settings."""
 
     def close(self) -> None:
         if self._provider is not None:
@@ -108,6 +110,12 @@ class Worker:
         self.send_batch(result)
         result.finished = self.finish_campaigns()
         bounces.poll_if_due(self.conn, self.clock())  # SMTP relays only; at most every few minutes
+        from . import transactional
+
+        try:  # Notifications other apps sent through the hub (one-to-one, not campaigns)
+            result.sent += transactional.send_due(self.conn, self.clock(), self.mail_sender)
+        except Exception:
+            log.exception("Sending notifications failed")
         return result
 
     def run(self, stop: threading.Event, idle_seconds: float = 2.0) -> None:
