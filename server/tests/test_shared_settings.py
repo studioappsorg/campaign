@@ -82,6 +82,8 @@ def test_the_hubs_values_are_used_and_locked(client: TestClient) -> None:
     put = client.put("/_studio/accounts/acme-bakery/settings", json=DOC, headers=SIGNED)
     assert put.status_code == 200, put.text
     assert put.json()["changed"] == ["profile", "sending", "branding"]
+    # What came from the hub isn't offered back to it.
+    assert client.get("/_studio/accounts/acme-bakery/settings", headers=SIGNED).json()["settings"] == {}
 
     shown = _settings(client)
     assert shown["business"] == {"name": "Acme Bakery", "address": "1 Hay St\nPerth WA 6000\nAU"}

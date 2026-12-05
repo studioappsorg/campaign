@@ -47,10 +47,12 @@ def locked(conn: sqlite3.Connection, hub_mode: bool) -> dict[str, str | None]:
 
 
 def offered(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
-    """Campaign's own values as shared sections, for the hub to offer when Campaign joins (§5.4)."""
+    """Campaign's own values as shared sections, for the hub to offer when Campaign joins (§5.4).
+    What came from the hub in the first place isn't offered back."""
     found: dict[str, dict[str, Any]] = {}
+    s = store(conn)
     business = groups.get_group(conn, "business", groups.Business)
-    if business.name or business.address:
+    if (business.name or business.address) and s.source("profile") != "hub":
         lines = [line.strip() for line in business.address.splitlines() if line.strip()]
         found["profile"] = {
             "business_name": business.name,
@@ -58,7 +60,7 @@ def offered(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
         }
     sender = groups.get_group(conn, "sender", groups.Sender)
     smtp = groups.get_group(conn, "smtp", groups.Smtp)
-    if sender.from_email or smtp.host:
+    if (sender.from_email or smtp.host) and s.source("sending") != "hub":
         found["sending"] = {
             "method": "smtp" if smtp.host else "",
             "from_name": sender.from_name,
@@ -68,10 +70,8 @@ def offered(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
                      "username": smtp.username, "password": smtp.password},
         }  # fmt: skip
     brand = groups.get_group(conn, "brand", Brand)
-    if brand.logo:
+    if brand.logo and s.source("branding") != "hub":
         found["branding"] = {"logo_light": brand.logo, "accent": brand.light.accent}
-    for name, value in store(conn).all().items():
-        found.setdefault(name, value)
     return found
 
 

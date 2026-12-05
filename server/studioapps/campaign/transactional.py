@@ -43,13 +43,16 @@ def branded(conn: sqlite3.Connection, message: Message) -> Message:
         else f'<p style="margin:0 0 20px;font-weight:700;color:{colours.heading}">'
         f"{html.escape(business.name)}</p>"
     )
+    branding = store(conn).get("branding")
+    extra = [branding.email_footer] if branding.email_footer else []
     footer = "<br>".join(
-        html.escape(line) for line in [business.name, *business.address.splitlines()] if line
+        html.escape(line) for line in [*extra, business.name, *business.address.splitlines()] if line
     )
     message.html = (
         f'<!doctype html><html><body style="margin:0;padding:24px;background:{colours.outer}">'
         f'<div style="max-width:{brand.width}px;margin:0 auto;padding:{brand.padding}px;'
         f"background:{colours.background};color:{colours.text};border-radius:{brand.radius}px;"
+        f"border-top:4px solid {colours.accent};"
         f'font-family:Helvetica,Arial,sans-serif;font-size:{brand.fontSize}px;line-height:1.5">'
         f"{logo}{body}"
         f'<p style="margin:24px 0 0;font-size:12px;color:{colours.text};opacity:.8">{footer}</p>'
