@@ -1,6 +1,6 @@
 [project]
 name = "studioapps-campaign"
-version = "0.14.0"
+version = "0.14.1"
 description = "Self-hosted email campaigns without the marketing machinery"
 readme = "README.md"
 license = "MIT"
