@@ -175,3 +175,25 @@ def test_events_carry_the_account_and_link(
     hubevents.emit(Settings(data_dir=behind.data_dir), ACME, "campaign.sent", "y", {})  # on its own: nothing
     threading.Event().wait(0.2)
     assert sent == []
+
+
+def test_search_for_the_hubs_search_everywhere(client: TestClient, account: Path) -> None:
+    """Contract 2 search (StudioHub design §7.4): campaigns, lists and subscribers."""
+    signed = {"Authorization": f"Bearer {token()}"}
+    path = "/_studio/accounts/acme-bakery/search?user=usr_ada&q="
+    assert client.get(path + "sam").status_code == 401
+    found = client.get(path + "sam", headers=signed).json()["results"]
+    assert found == [
+        {"type": "subscriber", "title": "sam@example.com", "subtitle": "Contact", "link": "/contacts/con_0"}
+    ]
+    gone = client.get(path + "gone", headers=signed).json()["results"]
+    assert gone[0]["subtitle"] == "Not sent to: on the do-not-send list"
+    lists = client.get(path + "news", headers=signed).json()["results"]
+    assert lists[0] == {"type": "list", "title": "News", "subtitle": "2 subscribed", "link": "/lists/lst_1"}
+    sent = client.get(path + "sent", headers=signed).json()["results"]
+    assert sent[0]["type"] == "campaign" and sent[0]["link"] == "/campaigns/cmp_sent/report"
+    assert sent[0]["subtitle"].startswith("Sent · 2026-12-04")
+    stopped = client.get(path + "stop", headers=signed).json()["results"]
+    assert stopped[0]["link"] == "/campaigns/cmp_stop" and stopped[0]["subtitle"].startswith("Paused")
+    assert client.get(path + "%25", headers=signed).json()["results"] == []  # a % is just a character
+    assert client.get("/_studio/manifest").json()["search"] is True
