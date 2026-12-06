@@ -108,14 +108,31 @@ async def unsubscribe(token: str, request: Request, conn: Db) -> HTMLResponse:
     form = await request.form()
     one_click = form.get("List-Unsubscribe") == "One-Click"
     source = "One-click unsubscribe from mail app" if one_click else "Unsubscribe link"
-    unsubscribe_contact(conn, *parsed, source=source)
+    done = unsubscribe_contact(conn, *parsed, source=source)
+    _tell_hub(request, conn, parsed[0], done, source)
     return _page(conn, "You're unsubscribed", "<p>You won't get these emails any more.</p>")
 
 
-def unsubscribe_contact(conn: sqlite3.Connection, contact_id: str, campaign_id: str, *, source: str) -> None:
+def _tell_hub(
+    request: Request, conn: sqlite3.Connection, contact_id: str, list_ids: list[str], source: str
+) -> None:
+    """Behind StudioHub: `subscriber.unsubscribed`, for automations (contract 2)."""
+    from .actions import tell_hub_unsubscribed, unsubscribed_data
+
+    place = getattr(request.state, "place", None)
+    tell_hub_unsubscribed(
+        request.app.state.settings, getattr(place, "account_id", None),
+        unsubscribed_data(conn, contact_id, list_ids, source), now(),
+    )  # fmt: skip
+
+
+def unsubscribe_contact(
+    conn: sqlite3.Connection, contact_id: str, campaign_id: str, *, source: str
+) -> list[str]:
     """Remove the contact from the lists the campaign was sent to. If the campaign
     no longer exists or targeted none of their lists, remove them from every list:
-    when in doubt, honour the request more broadly, not less."""
+    when in doubt, honour the request more broadly, not less. Returns the lists they left."""
+    chosen: list[str] = []
     with transaction(conn):
         if contacts.get(conn, contact_id) is not None:
             subscribed = [
@@ -129,6 +146,7 @@ def unsubscribe_contact(conn: sqlite3.Connection, contact_id: str, campaign_id: 
             chosen = [i for i in subscribed if i in targeted] or subscribed
             for list_id in chosen:
                 lists.unsubscribe(conn, list_id, contact_id, f"{source} ({campaign_id})")
+    return chosen
 
 
 # ---------------------------------------------------------------------------

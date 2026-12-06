@@ -57,7 +57,9 @@ def test_the_manifest_says_contract_2(client: TestClient) -> None:
     manifest = client.get("/_studio/manifest").json()
     assert manifest["contract"] == 2
     assert manifest["uses_settings"] == ["profile", "branding", "regional", "sending", "roles"]
-    assert [a["id"] for a in manifest["actions"]] == ["notifications.send"]
+    assert [a["id"] for a in manifest["actions"]] == [
+        "notifications.send", "list.subscribe", "contact.suppress", "notification.send",
+    ]  # fmt: skip
 
 
 def test_campaigns_own_details_are_offered_to_the_hub(client: TestClient) -> None:

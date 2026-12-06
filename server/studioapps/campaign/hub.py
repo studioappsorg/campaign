@@ -39,6 +39,7 @@ from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import __version__, tenancy
+from .actions import MANIFEST_ACTIONS, UNSUBSCRIBED_EXAMPLE
 from .auth import ALL_SCOPES, Principal
 from .config import ACCOUNT_NAME, HUB_ACCOUNT_NAMES, Settings, valid_account_id
 from .db import connect, migrate_account, now, transaction
@@ -70,18 +71,30 @@ MANIFEST: dict[str, Any] = {
     # Contract 2: the shared business settings it uses, and Notifications for other apps' email.
     "uses_settings": ["profile", "branding", "regional", "sending", "roles"],
     "actions": [
+        # For the hub's own mail (StudioHub's appmail), not offered to people making automations.
         {
             "id": "notifications.send",
-            "name": "Send an email in your brand",
+            "name": "Send an email the hub hands over",
             "input": {"type": "object", "required": ["message"]},
             "returns": ["id"],
-        }
+            "roles": [],
+        },
+        # Contract 2: what StudioHub's automations can ask Campaign to do (actions.py).
+        *MANIFEST_ACTIONS,
     ],
     # Contract 2: StudioHub's Home (design §7): figures, things needing attention, activity.
     "stats": [{**s, "link": f"/{SLUG}{s['link']}"} for s in HOME_STATS],
     "attention": True,
     "search": True,
-    "events": [{"type": "campaign.sent", "summary": "{name} sent to {recipients} people", "feed": True}],
+    "events": [
+        {"type": "campaign.sent", "summary": "{name} sent to {recipients} people", "feed": True},
+        {
+            "type": "subscriber.unsubscribed",
+            "summary": "{email} unsubscribed",
+            "feed": False,
+            "example": UNSUBSCRIBED_EXAMPLE,
+        },
+    ],
 }
 
 ASGIApp = Callable[[MutableMapping[str, Any], Any, Any], Awaitable[None]]
@@ -659,6 +672,27 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
                 return transactional.hand_over(conn, idempotency_key, Message.from_json(body.message))
         except (MailError, TypeError) as exc:
             raise ProblemError(422, "bad-message", f"That message can't be sent: {exc}") from exc
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{account}/actions/{action}")
+    def do_action(
+        account: str,
+        action: str,
+        body: dict[str, Any],
+        idempotency_key: Annotated[str, Header()] = "",
+        claims: dict[str, Any] = Depends(hub_call),  # noqa: B008
+    ) -> dict[str, Any]:
+        """An automation step (design §6.2): actions.py, once per Idempotency-Key."""
+        from . import hubactions
+        from .actions import ACTIONS
+
+        do = ACTIONS.get(action)
+        if do is None:
+            raise ProblemError(404, "no-action", f"Campaign has no action {action!r}")
+        conn = account_db(account)
+        try:
+            return hubactions.perform(conn, idempotency_key, action, body, do, claims)
         finally:
             conn.close()
 

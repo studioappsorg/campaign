@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
 
+from ..db import now
 from ..deps import Db, IdempotencyKey, Paging, ReadKey, WriteKey, fingerprint, run_write
 from ..errors import not_found
 from ..repositories import contacts, lists
@@ -134,12 +135,26 @@ def unsubscribe_member(
     """Marks the member unsubscribed and records it in their consent history.
     Unsubscribing someone who already unsubscribed succeeds without change."""
     source = body.source if body else "API"
+    left: list[str] = []
 
     def action() -> tuple[int, Any]:
         _require_list(conn, list_id)
+        before = conn.execute(
+            "SELECT status FROM list_members WHERE list_id = ? AND contact_id = ?", (list_id, contact_id)
+        ).fetchone()
         if not lists.unsubscribe(conn, list_id, contact_id, source):
             raise not_found("List member", contact_id)
+        if before is not None and before["status"] != "unsubscribed":
+            left.append(list_id)
         return 204, None
 
     run_write(conn, key, None, fingerprint(request, body), action)
+    if left:  # behind StudioHub: `subscriber.unsubscribed`, for automations
+        from ..actions import tell_hub_unsubscribed, unsubscribed_data
+
+        place = getattr(request.state, "place", None)
+        tell_hub_unsubscribed(
+            request.app.state.settings, getattr(place, "account_id", None),
+            unsubscribed_data(conn, contact_id, left, source), now(),
+        )  # fmt: skip
     return Response(status_code=204)

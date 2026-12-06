@@ -106,9 +106,12 @@ def test_the_manifest_declares_home(client: TestClient) -> None:
     assert manifest["attention"] is True
     assert [s["id"] for s in manifest["stats"]] == ["sent_month", "subscribers", "campaigns_month"]
     assert manifest["stats"][1]["link"] == "/mail/contacts"
-    assert manifest["events"] == [
-        {"type": "campaign.sent", "summary": "{name} sent to {recipients} people", "feed": True}
-    ]
+    assert manifest["events"][0] == {
+        "type": "campaign.sent",
+        "summary": "{name} sent to {recipients} people",
+        "feed": True,
+    }
+    assert [e["type"] for e in manifest["events"]] == ["campaign.sent", "subscriber.unsubscribed"]
 
 
 def test_figures_and_attention(client: TestClient, account: Path) -> None:
