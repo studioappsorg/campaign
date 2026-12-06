@@ -146,3 +146,17 @@ def test_a_hosted_signup_form_sends_to_campaign_not_the_hub(client: TestClient) 
     assert '<form method="post">' in page.text and 'action="/f/' not in page.text
     sent = client.post(f"/mail/f/{list_id}", data={"email": "nope"}, headers=public())
     assert sent.status_code == 400 and '<form method="post">' in sent.text
+
+
+def test_the_hubs_keys_are_fetched_on_first_use_even_just_after_boot(monkeypatch: pytest.MonkeyPatch) -> None:
+    """time.monotonic() counts from boot: on a server (or CI machine) a few seconds old, the first
+    token must still fetch the hub's keys rather than wait out the once-a-minute limit."""
+    from studioapps.campaign import hub
+
+    fetched: list[str] = []
+    monkeypatch.setattr(hub.time, "monotonic", lambda: 5.0)
+    monkeypatch.setattr(hub, "_get_json", lambda url: fetched.append(url) or {"keys": []})
+    keys = hub.HubKeys("http://hub:8090")
+    assert keys.key("kid_x") is None and fetched == ["http://hub:8090/.well-known/jwks.json"]
+    keys.key("kid_x")  # still within the minute: not again
+    assert len(fetched) == 1
