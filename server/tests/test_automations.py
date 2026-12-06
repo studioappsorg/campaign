@@ -133,3 +133,16 @@ def test_unsubscribing_tells_the_hub(
 
     client.post(f"/mail/u/{token}", headers=public())  # already out: nothing more to tell
     assert len(told) == 1
+
+
+def test_a_hosted_signup_form_sends_to_campaign_not_the_hub(client: TestClient) -> None:
+    """Behind StudioHub, Campaign lives under /mail: the signup form posts back to the address it
+    was shown at, never to the hub's own /f/… (which answers 405)."""
+    list_id = news(client)
+    made = client.patch(f"/mail/api/v1/lists/{list_id}", json={"signup": {"enabled": True}}, headers=person())
+    assert made.status_code == 200, made.text
+    page = client.get(f"/mail/f/{list_id}", headers=public())
+    assert page.status_code == 200, page.text
+    assert '<form method="post">' in page.text and 'action="/f/' not in page.text
+    sent = client.post(f"/mail/f/{list_id}", data={"email": "nope"}, headers=public())
+    assert sent.status_code == 400 and '<form method="post">' in sent.text

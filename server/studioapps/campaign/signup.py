@@ -139,6 +139,9 @@ def _page(conn: Db, title: str, body: str, *, status: int = 200) -> HTMLResponse
 
 
 def _form_html(form: SignupForm, action: str, values: dict[str, str], error: str = "") -> str:
+    """With no `action` the form is sent back to the address it was shown at, so it reaches
+    Campaign wherever it lives (/mail/f/… behind StudioHub), never the hub's own /f/…."""
+
     def field(name: str, label: str, kind: str = "text", required: bool = False, auto: str = "") -> str:
         return (
             f'<label>{label}<input name="{name}" type="{kind}" value="{html.escape(values.get(name, ""))}"'
@@ -156,7 +159,7 @@ def _form_html(form: SignupForm, action: str, values: dict[str, str], error: str
     return (
         (f"<p>{html.escape(form.intro)}</p>" if form.intro else "")
         + (f'<p class="error" role="alert">{html.escape(error)}</p>' if error else "")
-        + f'<form method="post" action="{html.escape(action)}">'
+        + (f'<form method="post" action="{html.escape(action)}">' if action else '<form method="post">')
         + field("email", "Email", "email", required=True, auto="email")
         + names
         + f'<div class="hp" aria-hidden="true"><label>Leave empty<input name="{HONEYPOT}" tabindex="-1"'
@@ -183,7 +186,7 @@ def signup_page(list_id: str, conn: Db) -> HTMLResponse:
     if found is None:
         return _unavailable(conn)
     mailing_list, form = found
-    return _page(conn, form.title or mailing_list["name"], _form_html(form, f"/f/{list_id}", {}))
+    return _page(conn, form.title or mailing_list["name"], _form_html(form, "", {}))
 
 
 @router.post("/f/{list_id}", response_model=None)
@@ -216,7 +219,7 @@ async def signup(list_id: str, request: Request, conn: Db, background: Backgroun
     try:
         email = normalise_email(str(_EMAIL.validate_python(values["email"])))
     except ValidationError:
-        body = _form_html(form, f"/f/{list_id}", values, "That doesn't look like an email address.")
+        body = _form_html(form, "", values, "That doesn't look like an email address.")
         return _page(conn, title, body, status=400)
 
     send_to: str | None = None
