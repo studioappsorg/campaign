@@ -80,6 +80,7 @@ MANIFEST: dict[str, Any] = {
     # Contract 2: StudioHub's Home (design §7): figures, things needing attention, activity.
     "stats": [{**s, "link": f"/{SLUG}{s['link']}"} for s in HOME_STATS],
     "attention": True,
+    "search": True,
     "events": [{"type": "campaign.sent", "summary": "{name} sent to {recipients} people", "feed": True}],
 }
 
@@ -607,6 +608,17 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
         conn = account_db(account)
         try:
             return {"items": home.attention(conn, settings.base_path)}
+        finally:
+            conn.close()
+
+    @router.get("/accounts/{account}/search", dependencies=signed)
+    def get_search(account: str, q: str = "", user: str = "", limit: int = 8) -> dict[str, Any]:
+        """StudioHub's search everywhere. Everyone with access to Campaign sees the same."""
+        from . import search
+
+        conn = account_db(account)
+        try:
+            return {"results": search.find(conn, q[:100], max(1, min(limit, 20)))}
         finally:
             conn.close()
 
