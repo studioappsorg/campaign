@@ -1,7 +1,8 @@
+import { ServerPages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type Campaign, type CampaignSummary } from '../api';
 import { Link, navigate } from '../router';
-import { Button, count, describe, EmptyState, formatDate, Notice, PageHeader, usePaged } from '../ui';
+import { Button, count, describe, EmptyState, formatDate, Notice, PageHeader } from '../ui';
 import { TemplatePicker } from './TemplatePicker';
 
 export const STATUS_LABELS: Record<CampaignSummary['status'], string> = {
@@ -16,7 +17,7 @@ export const STATUS_LABELS: Record<CampaignSummary['status'], string> = {
 export const campaignHref = (c: CampaignSummary) => (c.status === 'draft' ? `/campaigns/${c.id}` : `/campaigns/${c.id}/report`);
 
 export function Campaigns() {
-  const campaigns = usePaged<CampaignSummary>('/campaigns');
+  const [again, setAgain] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -40,7 +41,7 @@ export function Campaigns() {
     if (!confirm(`Delete the draft “${c.name}”?`)) return;
     void run(async () => {
       await api(`/campaigns/${c.id}`, 'DELETE');
-      campaigns.reload();
+      setAgain((n) => n + 1);
     });
   };
   const newButton = <Button variant="primary" busy={busy} onClick={() => setPicking(true)}>New campaign</Button>;
@@ -50,16 +51,17 @@ export function Campaigns() {
       <PageHeader title="Campaigns" intro="Newsletters and announcements you've written or sent." actions={newButton} />
       {picking && <TemplatePicker onClose={() => setPicking(false)} />}
       {error && <Notice tone="error">{error}</Notice>}
-      {campaigns.state === 'loading' && <p class="muted">Loading…</p>}
-      {campaigns.state === 'error' && <Notice tone="error">{campaigns.error}</Notice>}
-      {campaigns.state === 'ready' && !campaigns.items.length && (
-        <EmptyState title="No campaigns yet">
-          <p>Write your first email: pick sections, add your words and photos, and see it as your readers will.</p>
-          {newButton}
-        </EmptyState>
-      )}
-      {campaigns.state === 'ready' && campaigns.items.length > 0 && (
-        <>
+      <ServerPages<CampaignSummary>
+        of="campaigns" row={60} again={again} problem={describe}
+        load={(limit, offset) => api(`/campaigns?limit=${limit}&offset=${offset}`)}
+        empty={(
+          <EmptyState title="No campaigns yet">
+            <p>Write your first email: pick a design, add your words and photos, and see it as your readers will.</p>
+            {newButton}
+          </EmptyState>
+        )}
+      >
+        {(shown) => (
           <table class="table">
             <thead>
               <tr>
@@ -71,7 +73,7 @@ export function Campaigns() {
               </tr>
             </thead>
             <tbody>
-              {campaigns.items.map((c) => (
+              {shown.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <Link href={campaignHref(c)} class="row-link"><strong>{c.name}</strong></Link>
@@ -95,9 +97,8 @@ export function Campaigns() {
               ))}
             </tbody>
           </table>
-          {campaigns.hasMore && <div class="more"><Button busy={campaigns.loadingMore} onClick={campaigns.more}>Show more</Button></div>}
-        </>
-      )}
+        )}
+      </ServerPages>
     </>
   );
 }

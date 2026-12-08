@@ -77,13 +77,13 @@ function SendForm({ initial, lists, settings, account, images }: {
   }, [chosen, tags, fromName, fromEmail, replyTo]);
 
   const checks: Array<[ok: boolean, text: string, fix?: string]> = [
-    [Boolean(settings.business.name && settings.business.address), 'Business name and postal address are set', '/settings#business'],
+    [Boolean(settings.business.name && settings.business.address), 'Business name and postal address are set', '/settings/business'],
     [Boolean(campaign.subject.trim()), 'The email has a subject line', `/campaigns/${campaign.id}`],
     [Boolean(campaign.from_email), 'It has a from address'],
     [campaign.lists.length > 0, 'It goes to at least one list'],
     [campaign.audience > 0, campaign.lists.length ? `${count(campaign.audience, 'person', 'people')} will get it` : 'Somebody will get it'],
     [!images.problems.length, 'Every image can be seen by recipients', `/campaigns/${campaign.id}`],
-    [Boolean(account.provider), account.label ? `Sending through ${account.label}` : account.provider ? `Sending through ${account.provider}` : 'A sending service is chosen', '/settings#sending-service'],
+    [Boolean(account.provider), account.label ? `Sending through ${account.label}` : account.provider ? `Sending through ${account.provider}` : 'A sending service is chosen', '/settings/sending'],
   ];
   const ready = checks.every(([ok]) => ok) && !saveError;
 

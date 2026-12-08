@@ -1,12 +1,13 @@
 /** Everyone you can email: search, filter by list, add one, or import many. */
 
+import { Modal, ServerPages } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { all, api, type Contact, type MailingList } from '../api';
 import { isString, usePref } from '../prefs';
 import { Link, navigate } from '../router';
 import {
-  Button, Checkbox, count, EmptyState, Field, formatDate, fullName, Notice, PageHeader,
-  useDebounced, useLoad, usePaged, UserError, useSubmit,
+  Button, Checkbox, count, describe, EmptyState, Field, formatDate, fullName, Notice, PageHeader,
+  useDebounced, useLoad, UserError, useSubmit,
 } from '../ui';
 
 export const SUPPRESSION_LABELS: Record<NonNullable<Contact['suppressed']>, string> = {
@@ -26,7 +27,6 @@ export function Contacts() {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (listId) params.set('list_id', listId);
-  const contacts = usePaged<Contact>(`/contacts?${params.toString()}`);
   const listOptions = lists.state === 'ready' ? lists.data : [];
   const filtered = Boolean(q || listId);
 
@@ -38,7 +38,7 @@ export function Contacts() {
         actions={
           <>
             <Link href="/contacts/import" class="btn btn--plain">Import from a spreadsheet</Link>
-            {!adding && <Button variant="primary" onClick={() => setAdding(true)}>Add a contact</Button>}
+            <Button variant="primary" onClick={() => setAdding(true)}>Add a contact</Button>
           </>
         }
       />
@@ -60,10 +60,10 @@ export function Contacts() {
         <Link href="/contacts/suppressed" class="toolbar__link">Addresses never emailed</Link>
       </div>
 
-      {contacts.state === 'loading' && <p class="muted">Loading…</p>}
-      {contacts.state === 'error' && <Notice tone="error">{contacts.error}</Notice>}
-      {contacts.state === 'ready' && !contacts.items.length && (
-        filtered ? (
+      <ServerPages<Contact>
+        of={params.toString()} row={46} problem={describe}
+        load={(limit, offset) => api(`/contacts?${params.toString()}&limit=${limit}&offset=${offset}`)}
+        empty={filtered ? (
           <EmptyState title="Nobody matches">
             <p>Try a different search, or choose “Everyone”.</p>
           </EmptyState>
@@ -72,10 +72,9 @@ export function Contacts() {
             <p>Import the people who've agreed to hear from you, or add them one at a time.</p>
             <p><Link href="/contacts/import" class="btn btn--primary">Import from a spreadsheet</Link></p>
           </EmptyState>
-        )
-      )}
-      {contacts.state === 'ready' && contacts.items.length > 0 && (
-        <>
+        )}
+      >
+        {(shown) => (
           <table class="table table--rows">
             <thead>
               <tr>
@@ -86,7 +85,7 @@ export function Contacts() {
               </tr>
             </thead>
             <tbody>
-              {contacts.items.map((c) => (
+              {shown.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <Link href={`/contacts/${c.id}`} class="row-link"><strong>{c.email}</strong></Link>
@@ -100,13 +99,8 @@ export function Contacts() {
               ))}
             </tbody>
           </table>
-          {contacts.hasMore && (
-            <div class="more">
-              <Button busy={contacts.loadingMore} onClick={contacts.more}>Show more</Button>
-            </div>
-          )}
-        </>
-      )}
+        )}
+      </ServerPages>
     </>
   );
 }
@@ -158,8 +152,9 @@ function AddContact({ lists, onDone, onCancel }: {
     onDone(contact.id);
   });
   return (
-    <form class="card form-card" onSubmit={onSubmit}>
-      <h2>Add a contact</h2>
+    <Modal title="Add a contact" onClose={onCancel}>
+    <form class="ui-modal__form" onSubmit={onSubmit}>
+      <div class="ui-modal__body"><div class="form">
       {error && <Notice tone="error">{error}</Notice>}
       <Field label="Email" type="email" value={email} onValue={setEmail} required />
       <div class="form-grid">
@@ -176,10 +171,12 @@ function AddContact({ lists, onDone, onCancel }: {
         </fieldset>
       )}
       {chosen.length > 0 && <ConsentPicker value={consent} onValue={setConsent} />}
-      <div class="actions">
+      </div></div>
+      <div class="ui-modal__foot">
         <Button type="submit" variant="primary" busy={busy}>Add contact</Button>
         <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
+    </Modal>
   );
 }

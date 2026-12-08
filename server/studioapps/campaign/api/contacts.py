@@ -45,22 +45,28 @@ def list_contacts(
     tag: str | None = None,
     email: str | None = None,
     q: Annotated[str | None, Query(max_length=200, description="Search email addresses and names")] = None,
+    offset: Annotated[
+        int | None, Query(ge=0, description="Instead of a cursor: skip this many, and get `total` too")
+    ] = None,
 ) -> dict[str, Any]:
     if status and not list_id:
         raise ProblemError(
             422, "status-needs-list", "Missing list_id", "Filter by `status` together with `list_id`."
         )
+    total: list[int] = []
     rows = contacts.page(
         conn,
-        after=page.after,
+        after=page.after if offset is None else None,
         limit=page.limit,
+        offset=offset,
+        total=total,
         list_id=list_id,
         status=status,
         tag=normalise_tag(tag) if tag else None,
         email=normalise_email(email) if email else None,
         search=q.strip() or None if q else None,
     )
-    return page.result(rows)
+    return {**page.result(rows), "total": total[0] if total else None}
 
 
 @router.post("", response_model=Contact, status_code=201, summary="Create a contact")

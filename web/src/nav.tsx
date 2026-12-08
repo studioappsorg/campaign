@@ -4,6 +4,7 @@
  * Settings and the setup reminder are for the account's owners.
  */
 
+import { PanelButtons } from '@studioapps/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, type Session, type SetupStatus } from './api';
 import { Link, navigate, usePath } from './router';
@@ -29,7 +30,7 @@ export const setupChanged = new EventTarget();
 export function Brand({ link = false }: { link?: boolean }) {
   const mark = (
     <>
-      ✉ <span class="brand__accent">Mail</span>Studio
+      ✉ <span class="brand__accent">Campaign</span>
     </>
   );
   return link
@@ -66,6 +67,7 @@ export function AppBar() {
       </nav>
       {owner && <SetupNudge active={path === '/setup'} />}
       <div class="app-bar__user">
+        <PanelButtons />
         <AccountMenu />
         {!HUB && (
           <Link href="/account" class={`app-bar__link${path === '/account' ? ' is-active' : ''}`}

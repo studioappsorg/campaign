@@ -56,10 +56,10 @@ export function SignupFormCard({ list, onSaved }: { list: MailingList; onSaved: 
         onChecked={(on) => { setSaved(false); setDoubleOptIn(on); }}
       />
       {doubleOptIn && form.enabled && settings && !settings.sender.from_email && (
-        <Notice tone="error">Confirmation emails need a from address. Add one in <Link href="/settings#sender">Settings</Link>.</Notice>
+        <Notice tone="error">Confirmation emails need a from address. Add one in <Link href="/settings/sender">Settings</Link>.</Notice>
       )}
       {doubleOptIn && form.enabled && account && !account.provider && (
-        <Notice tone="error">Confirmation emails are sent with Amazon SES. <Link href="/settings#ses">Connect it in Settings</Link>.</Notice>
+        <Notice tone="error">Confirmation emails are sent with Amazon SES. <Link href="/settings/sending">Connect it in Settings</Link>.</Notice>
       )}
 
       {form.enabled && (

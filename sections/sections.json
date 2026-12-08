@@ -8,7 +8,7 @@
       "fields": [
         {
           "key": "brand",
-          "label": "Brand name",
+          "label": "Business name",
           "kind": "text"
         },
         {
@@ -18,25 +18,25 @@
         },
         {
           "key": "imageUrl",
-          "label": "Logo image",
+          "label": "Logo",
           "kind": "image",
           "fallback": "brand.logo"
         },
         {
           "key": "imageAlt",
-          "label": "Image description",
+          "label": "What the picture shows",
           "kind": "text",
           "hint": "Leave empty to use the brand name. It's shown when images are blocked and read out by screen readers."
         },
         {
           "key": "imageLink",
-          "label": "Image link (optional)",
+          "label": "Web page it opens (optional)",
           "kind": "url",
           "hint": "Where the logo goes when clicked, usually your website. Leave empty for no link."
         },
         {
           "key": "imageWidth",
-          "label": "Image width (px)",
+          "label": "Logo width",
           "kind": "number",
           "min": 40,
           "max": 600,
@@ -46,7 +46,7 @@
         },
         {
           "key": "imagePosition",
-          "label": "Image placement",
+          "label": "Logo position",
           "kind": "select",
           "options": [
             [
@@ -68,14 +68,14 @@
         },
         {
           "key": "imageStretch",
-          "label": "Stretch to edges",
+          "label": "Fill the whole top",
           "kind": "toggle",
           "needs": "imageUrl",
           "hint": "The image fills the whole header, edge to edge, with no space around it. The brand name and tagline show only when there's no image."
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -92,12 +92,12 @@
       }
     },
     "hero": {
-      "label": "Feature",
+      "label": "Headline",
       "icon": "▣",
       "fields": [
         {
           "key": "eyebrow",
-          "label": "Small heading",
+          "label": "Small line above",
           "kind": "text"
         },
         {
@@ -107,12 +107,12 @@
         },
         {
           "key": "description",
-          "label": "Description",
+          "label": "Words",
           "kind": "textarea"
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -124,12 +124,12 @@
       }
     },
     "heroImage": {
-      "label": "Hero image",
+      "label": "Big picture",
       "icon": "▨",
       "fields": [
         {
           "key": "url",
-          "label": "Background image",
+          "label": "Picture",
           "kind": "image",
           "hint": "A wide photo works best (at least 1200px wide). Keep the important part in the middle: the edges may be cropped on phones."
         },
@@ -140,17 +140,17 @@
         },
         {
           "key": "text",
-          "label": "Text",
+          "label": "Words",
           "kind": "textarea"
         },
         {
           "key": "buttonText",
-          "label": "Button label",
+          "label": "Words on the button",
           "kind": "text"
         },
         {
           "key": "buttonUrl",
-          "label": "Button link",
+          "label": "Where the button goes",
           "kind": "url",
           "hint": "Leave empty for no button."
         },
@@ -205,13 +205,13 @@
         },
         {
           "key": "edge",
-          "label": "Image to the edges",
+          "label": "Picture to the edges",
           "kind": "toggle",
           "hint": "Fills the full width of the email, with no space or rounded corners around it."
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -239,12 +239,12 @@
         },
         {
           "key": "body",
-          "label": "Body text",
+          "label": "Words",
           "kind": "textarea"
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -255,36 +255,36 @@
       }
     },
     "image": {
-      "label": "Image",
+      "label": "Picture",
       "icon": "▧",
       "fields": [
         {
           "key": "url",
-          "label": "Image URL",
+          "label": "Picture",
           "kind": "image"
         },
         {
           "key": "alt",
-          "label": "Image description",
+          "label": "What the picture shows",
           "kind": "text",
           "hint": "Say what the image shows, in a few words. It's shown when images are blocked and read out by screen readers."
         },
         {
           "key": "link",
-          "label": "Image link (optional)",
+          "label": "Web page it opens (optional)",
           "kind": "url",
           "hint": "Where the image goes when clicked. Leave empty for no link."
         },
         {
           "key": "edge",
-          "label": "Image to the edges",
+          "label": "Picture to the edges",
           "kind": "toggle",
           "needs": "url",
           "hint": "Pushes the image to the email's edges, with no space around it. It keeps its shape and isn't stretched."
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -302,17 +302,17 @@
       "fields": [
         {
           "key": "text",
-          "label": "Button label",
+          "label": "Words on the button",
           "kind": "text"
         },
         {
           "key": "url",
-          "label": "Destination URL",
+          "label": "Where the button goes",
           "kind": "url"
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -323,12 +323,12 @@
       }
     },
     "divider": {
-      "label": "Divider",
+      "label": "Line",
       "icon": "─",
       "fields": [
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -337,19 +337,19 @@
       }
     },
     "spacer": {
-      "label": "Spacer",
+      "label": "Gap",
       "icon": "↕",
       "fields": [
         {
           "key": "height",
-          "label": "Height (px)",
+          "label": "Height",
           "kind": "number",
           "min": 4,
           "max": 160
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -359,22 +359,22 @@
       }
     },
     "contents": {
-      "label": "Contents",
+      "label": "In this issue",
       "icon": "☷",
       "fields": [
         {
           "key": "title",
-          "label": "Section heading",
+          "label": "Heading",
           "kind": "text"
         },
         {
           "key": "items",
-          "label": "Contents (one per line)",
+          "label": "What’s in it (one per line)",
           "kind": "textarea"
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -385,7 +385,7 @@
       }
     },
     "imageText": {
-      "label": "Image + Text",
+      "label": "Picture + words",
       "icon": "▥",
       "fields": [
         {
@@ -395,29 +395,29 @@
         },
         {
           "key": "body",
-          "label": "Body text",
+          "label": "Words",
           "kind": "textarea"
         },
         {
           "key": "url",
-          "label": "Image URL",
+          "label": "Picture",
           "kind": "image"
         },
         {
           "key": "alt",
-          "label": "Image description",
+          "label": "What the picture shows",
           "kind": "text",
           "hint": "Say what the image shows, in a few words. It's shown when images are blocked and read out by screen readers."
         },
         {
           "key": "link",
-          "label": "Image link (optional)",
+          "label": "Web page it opens (optional)",
           "kind": "url",
           "hint": "Where the image goes when clicked. Leave empty for no link."
         },
         {
           "key": "position",
-          "label": "Image position",
+          "label": "Picture position",
           "kind": "select",
           "options": [
             [
@@ -432,14 +432,14 @@
         },
         {
           "key": "edge",
-          "label": "Image to the edges",
+          "label": "Picture to the edges",
           "kind": "toggle",
           "needs": "url",
           "hint": "Pushes the image to its side of the email and to the top and bottom, with no space around it. It keeps its shape and isn't stretched; the text keeps its spacing."
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -455,7 +455,7 @@
       }
     },
     "products": {
-      "label": "Product cards",
+      "label": "Products",
       "icon": "▦",
       "fields": [
         {
@@ -475,19 +475,19 @@
         },
         {
           "key": "buttonText",
-          "label": "Button label (all cards)",
+          "label": "Words on the buttons",
           "kind": "text",
           "hint": "A card shows its button only when it has a link."
         },
         {
           "key": "image1",
-          "label": "Card 1: image",
+          "label": "Card 1: picture",
           "kind": "image",
           "hint": "Square or 4:3 photos line up best. Use the same shape for every card."
         },
         {
           "key": "alt1",
-          "label": "Card 1: image description",
+          "label": "Card 1: what the picture shows",
           "kind": "text"
         },
         {
@@ -497,7 +497,7 @@
         },
         {
           "key": "text1",
-          "label": "Card 1: description",
+          "label": "Card 1: words",
           "kind": "text"
         },
         {
@@ -513,12 +513,12 @@
         },
         {
           "key": "image2",
-          "label": "Card 2: image",
+          "label": "Card 2: picture",
           "kind": "image"
         },
         {
           "key": "alt2",
-          "label": "Card 2: image description",
+          "label": "Card 2: what the picture shows",
           "kind": "text"
         },
         {
@@ -528,7 +528,7 @@
         },
         {
           "key": "text2",
-          "label": "Card 2: description",
+          "label": "Card 2: words",
           "kind": "text"
         },
         {
@@ -543,7 +543,7 @@
         },
         {
           "key": "image3",
-          "label": "Card 3: image",
+          "label": "Card 3: picture",
           "kind": "image",
           "hideWhen": {
             "count": "2"
@@ -551,7 +551,7 @@
         },
         {
           "key": "alt3",
-          "label": "Card 3: image description",
+          "label": "Card 3: what the picture shows",
           "kind": "text",
           "hideWhen": {
             "count": "2"
@@ -567,7 +567,7 @@
         },
         {
           "key": "text3",
-          "label": "Card 3: description",
+          "label": "Card 3: words",
           "kind": "text",
           "hideWhen": {
             "count": "2"
@@ -591,7 +591,7 @@
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -631,14 +631,14 @@
         },
         {
           "key": "thumbnail",
-          "label": "Thumbnail",
+          "label": "Picture to show",
           "kind": "image",
           "fallback": "youtube:url",
           "hint": "Leave empty to use YouTube's own thumbnail. For Vimeo and others, upload one (16:9 works best)."
         },
         {
           "key": "buttonText",
-          "label": "Button label",
+          "label": "Words on the button",
           "kind": "text"
         },
         {
@@ -654,7 +654,7 @@
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -668,7 +668,7 @@
       }
     },
     "columns": {
-      "label": "Two Columns",
+      "label": "Two columns",
       "icon": "▦",
       "fields": [
         {
@@ -693,7 +693,7 @@
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -711,17 +711,17 @@
       "fields": [
         {
           "key": "text",
-          "label": "Quotation",
+          "label": "What they said",
           "kind": "textarea"
         },
         {
           "key": "author",
-          "label": "Attribution",
+          "label": "Who said it",
           "kind": "text"
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -737,7 +737,7 @@
       "fields": [
         {
           "key": "eyebrow",
-          "label": "Small heading",
+          "label": "Small line above",
           "kind": "text"
         },
         {
@@ -747,7 +747,7 @@
         },
         {
           "key": "body",
-          "label": "Description",
+          "label": "Words",
           "kind": "textarea"
         },
         {
@@ -758,17 +758,17 @@
         },
         {
           "key": "button",
-          "label": "Button label",
+          "label": "Words on the button",
           "kind": "text"
         },
         {
           "key": "url",
-          "label": "Destination URL",
+          "label": "Where the button goes",
           "kind": "url"
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -788,7 +788,7 @@
       "fields": [
         {
           "key": "eyebrow",
-          "label": "Small heading",
+          "label": "Small line above",
           "kind": "text"
         },
         {
@@ -820,23 +820,23 @@
         },
         {
           "key": "description",
-          "label": "Description",
+          "label": "Words",
           "kind": "textarea"
         },
         {
           "key": "button",
-          "label": "Button label",
+          "label": "Words on the button",
           "kind": "text"
         },
         {
           "key": "url",
-          "label": "Booking link",
+          "label": "Where the button goes",
           "kind": "url",
           "hint": "Leave empty for no button."
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -854,7 +854,7 @@
       }
     },
     "social": {
-      "label": "Social Links",
+      "label": "Social links",
       "icon": "◎",
       "fields": [
         {
@@ -995,7 +995,7 @@
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -1027,12 +1027,12 @@
       "fields": [
         {
           "key": "message",
-          "label": "Subscription message",
+          "label": "Message",
           "kind": "textarea"
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],
@@ -1063,7 +1063,7 @@
         },
         {
           "key": "featured",
-          "label": "Feature background",
+          "label": "Tinted background",
           "kind": "toggle"
         }
       ],

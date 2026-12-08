@@ -224,8 +224,15 @@ def unsubscribe(conn: sqlite3.Connection, list_id: str, contact_id: str, source:
 
 
 def members_page(
-    conn: sqlite3.Connection, list_id: str, *, status: str | None, after: str | None, limit: int
+    conn: sqlite3.Connection,
+    list_id: str,
+    *,
+    status: str | None,
+    after: str | None,
+    limit: int,
+    offset: int | None = None,
 ) -> list[dict[str, Any]]:
+    """In ID order; with an `offset`, newest first."""
     params: list[Any] = [list_id, after or ""]
     sql = (
         "SELECT c.id, c.email, c.first_name, c.last_name, m.status, m.subscribed_at, m.unsubscribed_at"
@@ -235,6 +242,14 @@ def members_page(
     if status:
         sql += " AND m.status = ?"
         params.append(status)
-    sql += " ORDER BY c.id LIMIT ?"
-    params.append(limit + 1)
+    sql += " ORDER BY c.id LIMIT ?" if offset is None else " ORDER BY c.id DESC LIMIT ? OFFSET ?"
+    params += [limit + 1] if offset is None else [limit + 1, offset]
     return [dict(r) for r in conn.execute(sql, params)]
+
+
+def members_count(conn: sqlite3.Connection, list_id: str, status: str | None) -> int:
+    row = conn.execute(
+        "SELECT COUNT(*) FROM list_members WHERE list_id = ? AND (? IS NULL OR status = ?)",
+        (list_id, status, status),
+    )
+    return int(row.fetchone()[0])

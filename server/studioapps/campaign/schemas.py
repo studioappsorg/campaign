@@ -138,6 +138,7 @@ class ConsentEvent(BaseModel):
 class ContactPage(BaseModel):
     data: list[Contact]
     next_cursor: str | None
+    total: int | None = Field(None, description="With `offset`: how many match altogether")
 
 
 # ---------------------------------------------------------------------------
@@ -232,6 +233,7 @@ class Member(BaseModel):
 class MemberPage(BaseModel):
     data: list[Member]
     next_cursor: str | None
+    total: int | None = Field(None, description="With `offset`: how many match altogether")
 
 
 class Unsubscribe(Strict):
@@ -352,6 +354,7 @@ class Campaign(CampaignSummary):
 class CampaignPage(BaseModel):
     data: list[CampaignSummary]
     next_cursor: str | None
+    total: int | None = Field(None, description="With `offset`: how many there are altogether")
 
 
 class PreviewRequest(Strict):

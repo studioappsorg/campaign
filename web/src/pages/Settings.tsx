@@ -1,8 +1,10 @@
 /** Business details, sender, the sending service, sending domain, and the optional test-email server. */
 
+import { Tabs, type Tab } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { api, type DomainCheck, type SendingAccount, type Settings } from '../api';
 import { Button, Checkbox, CopyText, describe, Field, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { usePath } from '../router';
 import { useIsOwner } from '../session';
 import { AccountCard } from './Accounts';
 import { SETTINGS_REASON } from '../nav';
@@ -41,31 +43,35 @@ export function SettingsPage() {
 }
 
 function OwnerSettings() {
+  const path = usePath();
   const [settings, reload] = useLoad(() => api<Settings>('/settings'));
   return (
     <>
-      <PageHeader title="Settings" intro="This account, your business details and how Campaign sends email." />
+      <PageHeader title="Settings" />
       <Loading result={settings}>
-        {() => settings.state === 'ready' && (
-          <div class="settings">
-            <AccountCard />
-            <BusinessCard settings={settings.data} />
-            <SenderCard settings={settings.data} />
-            <SendingServiceCard settings={settings.data} onSaved={reload}
-                                ses={() => <SesCard settings={settings.data} onSaved={reload} embedded />} />
-            {settings.data.provider.active === 'ses'
-              ? <NotificationsCard settings={settings.data} />
-              : <BounceCard settings={settings.data} />}
-            <DomainCard settings={settings.data} />
-            <SmtpCard settings={settings.data} />
-            <section class="card form-card">
-              <h2>Brand</h2>
-              <p class="muted">Colours, fonts and logo are set in the email editor: open a campaign, choose “Brand & style”,
-                then “Use as default brand”. New campaigns start with it.</p>
-              <p class="muted small">This account's public pages: <code>{settings.data.public_base}</code></p>
-            </section>
-          </div>
-        )}
+        {() => {
+          if (settings.state !== 'ready') return null;
+          const data = settings.data;
+          const tabs: Tab[] = [
+            ['/settings/business', 'Business', () => <BusinessCard settings={data} />],
+            ['/settings/sender', 'Sender', () => <SenderCard settings={data} />],
+            ['/settings/sending', 'Sending service', () => (
+              <SendingServiceCard settings={data} onSaved={reload} ses={() => <SesCard settings={data} onSaved={reload} embedded />} />
+            )],
+            ['/settings/bounces', 'Bounces', () => (data.provider.active === 'ses'
+              ? <NotificationsCard settings={data} />
+              : <BounceCard settings={data} />)],
+            ['/settings/domain', 'Domain', () => <DomainCard settings={data} />],
+            ['/settings/test', 'Test emails', () => <SmtpCard settings={data} />],
+            ['/settings/account', 'Account', () => (
+              <>
+                <AccountCard />
+                <p class="muted small">This account's public pages: <code>{data.public_base}</code></p>
+              </>
+            )],
+          ];
+          return <Tabs label="Settings" tabs={tabs} address={path} />;
+        }}
       </Loading>
     </>
   );
@@ -182,7 +188,7 @@ export function SesCard({ settings, onSaved, embedded }: { settings: Settings; o
       <details>
         <summary>Advanced: notifications set up by hand</summary>
         <div class="form">
-          <p class="muted small">“Bounces and spam reports” below sets these up for you. To do it by hand instead: have SES publish
+          <p class="muted small">“Bounces” sets these up for you. To do it by hand instead: have SES publish
             events to an SNS topic, subscribe <code>{settings.public_base}/webhooks/ses</code> to it (HTTPS), and enter the topic here.</p>
           <Field label="SNS topic ARN" value={topic} onValue={setTopic} placeholder="arn:aws:sns:ap-southeast-2:123456789012:ses-notifications" />
           <Field label="Configuration set (optional)" value={configSet} onValue={setConfigSet} />
@@ -277,7 +283,7 @@ export function DomainCard({ settings, onChecked }: { settings: Settings; onChec
       <h2>Sending domain</h2>
       <p class="muted">Prove to inboxes that your emails really come from you, so they don't land in spam.
         You add a few records at the company that manages your domain name (where you bought it).</p>
-      {!connected && <Notice>{usesSes ? 'Connect Amazon SES above first.' : 'Choose a sending service above first.'}</Notice>}
+      {!connected && <Notice>{usesSes ? 'Connect Amazon SES under Sending service first.' : 'Choose a sending service first.'}</Notice>}
       {connected && !usesSes && (
         <Notice>{providerName(active)} checks the signing (DKIM) records itself. {check?.provider_note ?? ''} Campaign checks DMARC,
           which Gmail and Yahoo require, and warns about SPF problems.</Notice>

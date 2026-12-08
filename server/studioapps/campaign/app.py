@@ -19,6 +19,7 @@ from .api import (
     campaigns,
     contacts,
     lists,
+    overview,
     sending,
     setup,
     suppressions,
@@ -97,6 +98,7 @@ def _app(settings: Settings, lifespan: Any = None) -> FastAPI:
         templates,
         assets,
         setup,
+        overview,
     ):
         v1.include_router(module.router)
     app.include_router(v1)

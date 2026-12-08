@@ -1,5 +1,6 @@
 /** Groups of people who agreed to hear from you. */
 
+import { Modal } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { all, api, type MailingList } from '../api';
 import { Link, navigate } from '../router';
@@ -13,7 +14,7 @@ export function Lists() {
       <PageHeader
         title="Lists"
         intro="Groups of people who agreed to hear from you. Most businesses need just one."
-        actions={!adding && <Button variant="primary" onClick={() => setAdding(true)}>New list</Button>}
+        actions={<Button variant="primary" onClick={() => setAdding(true)}>New list</Button>}
       />
       {adding && <NewList onCancel={() => setAdding(false)} />}
       <Loading result={lists}>
@@ -37,7 +38,7 @@ export function Lists() {
               </tbody>
             </table>
           ) : (
-            !adding && (
+            (
               <EmptyState title="No lists yet">
                 <p>Create a list, then import the people on it.</p>
                 <p><Button variant="primary" onClick={() => setAdding(true)}>New list</Button></p>
@@ -58,16 +59,19 @@ function NewList({ onCancel }: { onCancel: () => void }) {
     navigate(`/lists/${list.id}`);
   });
   return (
-    <form class="card form-card" onSubmit={onSubmit}>
-      <h2>New list</h2>
+    <Modal title="New list" onClose={onCancel}>
+    <form class="ui-modal__form" onSubmit={onSubmit}>
+      <div class="ui-modal__body"><div class="form">
       {error && <Notice tone="error">{error}</Notice>}
       <Field label="Name" value={name} onValue={setName} placeholder="Newsletter" required />
       <Field label="Description (optional)" value={description} onValue={setDescription}
              hint="For you, e.g. “Customers who asked for our monthly news”." />
-      <div class="actions">
+      </div></div>
+      <div class="ui-modal__foot">
         <Button type="submit" variant="primary" busy={busy}>Create list</Button>
         <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
+    </Modal>
   );
 }

@@ -89,16 +89,22 @@ def get(conn: sqlite3.Connection, campaign_id: str) -> dict[str, Any] | None:
 
 
 def page(
-    conn: sqlite3.Connection, *, after: str | None, limit: int, status: str | None
+    conn: sqlite3.Connection, *, after: str | None, limit: int, status: str | None, offset: int | None = None
 ) -> list[dict[str, Any]]:
+    """In ID order; with an `offset`, newest first."""
     sql = "SELECT * FROM campaigns WHERE id > ?"
     params: list[Any] = [after or ""]
     if status:
         sql += " AND status = ?"
         params.append(status)
-    sql += " ORDER BY id LIMIT ?"
-    params.append(limit + 1)
+    sql += " ORDER BY id LIMIT ?" if offset is None else " ORDER BY id DESC LIMIT ? OFFSET ?"
+    params += [limit + 1] if offset is None else [limit + 1, offset]
     return _hydrate(conn, conn.execute(sql, params).fetchall(), with_document=False)
+
+
+def count(conn: sqlite3.Connection, status: str | None) -> int:
+    row = conn.execute("SELECT COUNT(*) FROM campaigns WHERE ? IS NULL OR status = ?", (status, status))
+    return int(row.fetchone()[0])
 
 
 def _set_targets(

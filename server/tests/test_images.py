@@ -105,7 +105,7 @@ def test_unreachable_and_missing_images_stop_sending(client: TestClient, make_ke
     assert found["problems"] == [
         "The image in section 1 (Header) points at 192.168.1.20, a private address recipients can't reach. "
         "Upload it here, on this install's public address.",
-        "The image in section 2 (Image) isn't in this install: it was deleted, or uploaded to another "
+        "The image in section 2 (Picture) isn't in this install: it was deleted, or uploaded to another "
         "install. Upload it again.",
     ]
     client.patch(
@@ -147,9 +147,9 @@ def test_warnings(client: TestClient, auth: Headers) -> None:
     )
     warnings = checks(client, auth, cid)["warnings"]
     assert len(warnings) == 4, warnings
-    assert "section 1 (Image) has no description" in warnings[0]
+    assert "section 1 (Picture) has no description" in warnings[0]
     assert "300px wide but shown at" in warnings[1] and "blurry" in warnings[1]
-    assert "section 2 (Image + Text) uses plain http" in warnings[2]
+    assert "section 2 (Picture + words) uses plain http" in warnings[2]
     assert "described as “IMG_2041.jpg”" in warnings[3]
 
 

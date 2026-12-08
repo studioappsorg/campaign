@@ -145,5 +145,5 @@ def test_image_checks_include_hero_backgrounds(client: TestClient, make_key: Any
     found = client.get(f"/api/v1/campaigns/{cid}/checks", headers=auth).json()
     # On this test install (itself on localhost) that's a warning; only one, despite the Outlook copy.
     shown = [w for w in found["warnings"] if "192.168.1.20" in w]
-    assert len(shown) == 1 and "section 1 (Hero image)" in shown[0]
+    assert len(shown) == 1 and "section 1 (Big picture)" in shown[0]
     assert not any("description" in w for w in found["warnings"])  # backgrounds have none

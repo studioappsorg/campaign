@@ -157,9 +157,18 @@ def _personalised(
 
 @router.get("/campaigns", response_model=CampaignPage, summary="List campaigns")
 def list_campaigns(
-    conn: Db, _: ReadKey, page: Paging, status: Annotated[CampaignStatus | None, Query()] = None
+    conn: Db,
+    _: ReadKey,
+    page: Paging,
+    status: Annotated[CampaignStatus | None, Query()] = None,
+    offset: Annotated[
+        int | None, Query(ge=0, description="Instead of a cursor: skip this many, and get `total` too")
+    ] = None,
 ) -> dict[str, Any]:
-    return page.result(campaigns.page(conn, after=page.after, limit=page.limit, status=status))
+    after = page.after if offset is None else None
+    rows = campaigns.page(conn, after=after, limit=page.limit, status=status, offset=offset)
+    total = None if offset is None else campaigns.count(conn, status)
+    return {**page.result(rows), "total": total}
 
 
 @router.post("/campaigns", response_model=Campaign, status_code=201, summary="Create a draft")

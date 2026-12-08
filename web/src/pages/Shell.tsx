@@ -1,10 +1,12 @@
 /** The signed-in layout: the app bar across the top, the current screen below. */
 
-import type { JSX } from 'preact';
-import { useEffect } from 'preact/hooks';
+import type { ComponentChildren, JSX } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 import { match, navigate, usePath } from '../router';
 import { CampaignEditor } from '../editor/CampaignEditor';
+import { Workspace } from '@studioapps/ui';
 import { AppBar } from '../nav';
+import { helpFor, useNextSteps } from '../sides';
 import { useSession } from '../session';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
@@ -35,7 +37,9 @@ const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/contacts/:id', (p) => <ContactDetail key={p.id} id={p.id!} />],
   ['/lists', () => <Lists />],
   ['/lists/:id', (p) => <ListDetail key={p.id} id={p.id!} />],
+  ['/lists/:id/:tab', (p) => <ListDetail key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],
+  ['/settings/:tab', () => <SettingsPage />],
   ['/users', () => <Users />],
   ['/account', () => <Account />],
   ['/accounts', () => <AllAccounts />],
@@ -61,9 +65,9 @@ function AccountScreens() {
   // Without an account open, only your login and (for the administrator) the accounts list.
   if (!session.account && path !== '/account' && path !== '/accounts') {
     return (
-      <div class="shell">
+      <div class="shell shell--app">
         <AppBar />
-        <main class="content"><NoAccount /></main>
+        <div class="workspace"><main class="content"><div class="content__page"><NoAccount /></div></main></div>
       </div>
     );
   }
@@ -81,10 +85,21 @@ function AccountScreens() {
     }
   }
 
+  return <Screen path={path}>{page ?? <NotFound />}</Screen>;
+}
+
+/** One screen, with what to do next on its left and how to do it on its right. */
+function Screen({ path, children }: { path: string; children: ComponentChildren }) {
+  const left = useNextSteps(path);
+  const main = useRef<HTMLElement>(null);
+  // On a computer this part scrolls, not the window, so a new screen starts at its top.
+  useEffect(() => main.current?.scrollTo(0, 0), [path]);
   return (
-    <div class="shell">
+    <div class="shell shell--app">
       <AppBar />
-      <main class="content">{page ?? <NotFound />}</main>
+      <Workspace left={left} right={helpFor(path)}>
+        <main class="content" ref={main}><div class="content__page">{children}</div></main>
+      </Workspace>
     </div>
   );
 }
