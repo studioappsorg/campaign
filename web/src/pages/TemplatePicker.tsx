@@ -19,6 +19,7 @@ import {
   type TemplateList,
 } from '../api';
 import { forScheme } from '../editor/Preview';
+import { useEmailScheme } from '../theme';
 import { oneOf, usePref } from '../prefs';
 import { navigate } from '../router';
 import { Button, describe, Notice } from '../ui';
@@ -56,7 +57,7 @@ export function TemplatePicker({ onClose }: { onClose: () => void }) {
   const [source, setSource] = useState<Source>('included');
   const [category, setCategory] = useState<TemplateCategory | 'all'>('all');
   const [colours, setColours] = usePref('templateColours', 'template', oneOf('template', 'brand'));
-  const [scheme, setScheme] = useState<'light' | 'dark'>('light');
+  const [scheme, setScheme] = useEmailScheme();
   const [choice, setChoice] = useState<Choice>({ kind: 'blank' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

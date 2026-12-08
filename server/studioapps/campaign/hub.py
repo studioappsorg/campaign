@@ -432,6 +432,8 @@ class SharedSettings(BaseModel):
     version: int
     settings: dict[str, dict[str, Any]] = Field(default_factory=dict)
     mail_through_hub: bool = True
+    bulk: dict[str, Any] | None = None
+    """How campaigns are sent, where that differs from other email (StudioHub 0.9.3)."""
 
 
 class Notify(BaseModel):
@@ -444,7 +446,9 @@ def apply_settings(conn: sqlite3.Connection, document: dict[str, Any]) -> list[s
     from . import shared
 
     with transaction(conn):
-        return shared.apply(conn, document.get("settings") or {}, int(document["version"]))
+        return shared.apply(
+            conn, document.get("settings") or {}, int(document["version"]), document.get("bulk")
+        )
 
 
 def pull_settings(settings: Settings) -> int:

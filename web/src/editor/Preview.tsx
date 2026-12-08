@@ -45,15 +45,20 @@ export function Preview({ document, subject, preheader, scheme, device, selected
 
   // Re-render shortly after the last change.
   useEffect(() => {
+    let live = true;  // a slow answer to an earlier change doesn't cover a later one
     const timer = setTimeout(() => {
       api<RenderedEmail>('/render', 'POST', { document, subject, preheader, scheme })
         .then((rendered) => {
+          if (!live) return;
           setError(null);
           setHtml(forScheme(rendered.html));
         })
-        .catch((e: unknown) => setError(describe(e)));
+        .catch((e: unknown) => { if (live) setError(describe(e)); });
     }, RENDER_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [document, subject, preheader, scheme]);
 
   ids.current = new Map(document.sections.map((s) => [cssId(s.id), s.id]));
@@ -130,7 +135,7 @@ export function Preview({ document, subject, preheader, scheme, device, selected
  * The light email carries its dark palette in an `@media (prefers-color-scheme: dark)`
  * block, so mail apps in dark mode can switch to it. In the editor that block would follow
  * the computer's (or Campaign's) dark mode and cover the light palette being edited, so
- * it's switched off: the preview always shows the palette chosen under Brand & style.
+ * it's switched off: the preview always shows the version asked for (useEmailScheme).
  * (The dark preview is rendered with the dark palette directly and has no such block.)
  */
 export function forScheme(html: string): string {

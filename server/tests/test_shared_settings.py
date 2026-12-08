@@ -117,6 +117,56 @@ def test_a_service_chosen_in_campaign_stays(client: TestClient) -> None:
     assert _settings(client)["provider"]["active"] == "postmark"
 
 
+BULK = {
+    "from_name": "Acme News",
+    "from_email": "news@acme.example",
+    "smtp": {"host": "bulk.acme.example", "port": 587, "security": "starttls",
+             "username": "b", "password": "bulk-pw"},
+}  # fmt: skip
+NO_BULK = {"from_name": "", "from_email": "", "smtp": None}
+
+
+def _put(client: TestClient, **extra: Any) -> dict[str, Any]:
+    put = client.put("/_studio/accounts/acme-bakery/settings", json=DOC | extra, headers=SIGNED)
+    assert put.status_code == 200, put.text
+    return _settings(client)
+
+
+def test_the_hubs_bulk_server_sends_campaigns_only(client: TestClient, behind: Settings) -> None:
+    from studioapps.campaign import transactional
+
+    client.get("/mail/api/v1/auth/status", headers=person())
+    shown = _put(client, bulk=BULK)
+    assert shown["provider"]["active"] == "smtp" and shown["relay"]["host"] == "bulk.acme.example"
+    assert shown["sender"]["from_email"] == "news@acme.example"
+    assert shown["sender"]["from_name"] == "Acme News"
+    # Invoices and the like still go through the usual server.
+    conn = connect(tenancy.place(behind, ACME).database_path)
+    assert transactional.store(conn).get("sending").smtp.host == "smtp.acme.example"
+    assert shown["smtp"]["host"] == "smtp.acme.example"
+
+    shown = _put(client, bulk=NO_BULK)
+    assert shown["provider"]["active"] == "smtp" and shown["relay"]["host"] == "smtp.acme.example"
+    assert shown["sender"]["from_email"] == "hello@acme.example"
+
+
+def test_a_bulk_address_alone_keeps_the_usual_server(client: TestClient) -> None:
+    client.get("/mail/api/v1/auth/status", headers=person())
+    shown = _put(client, bulk=BULK | {"smtp": None, "from_name": ""})
+    assert shown["sender"]["from_email"] == "news@acme.example"
+    assert shown["sender"]["from_name"] == "Acme Bakery"
+    assert shown["relay"]["host"] == "smtp.acme.example"
+
+
+def test_taking_the_bulk_server_out_goes_back_to_the_service_chosen_here(client: TestClient) -> None:
+    client.get("/mail/api/v1/auth/status", headers=person())
+    client.patch("/mail/api/v1/settings", json={"provider": {"active": "postmark"}}, headers=person())
+    assert _put(client, bulk=BULK)["provider"]["active"] == "smtp"
+    assert _put(client, bulk=BULK)["relay"]["host"] == "bulk.acme.example"
+    assert _put(client, bulk=NO_BULK)["provider"]["active"] == "postmark"
+    assert _put(client)["provider"]["active"] == "postmark"
+
+
 def test_leaving_the_hub_makes_them_editable(client: TestClient, behind: Settings) -> None:
     from studioapps.campaign import shared
 
