@@ -7,7 +7,7 @@ import { Button, Checkbox, CopyText, describe, Field, Loading, Notice, PageHeade
 import { usePath } from '../router';
 import { useIsOwner } from '../session';
 import { AccountCard } from './Accounts';
-import { SETTINGS_REASON } from '../nav';
+import { HUB } from '../studio';
 import { HubLock } from '../hublock';
 import { BounceCard, providerName, SendingServiceCard } from './SendingService';
 
@@ -34,7 +34,7 @@ export function SettingsPage() {
       <>
         <PageHeader title="Settings" />
         <div class="gate" role="status">
-          <span aria-hidden="true">🔒</span> {SETTINGS_REASON}
+          <span aria-hidden="true">🔒</span> Only owners can change settings. Ask your account owner.
         </div>
       </>
     );
@@ -55,14 +55,20 @@ function OwnerSettings() {
           const tabs: Tab[] = [
             ['/settings/business', 'Business', () => <BusinessCard settings={data} />],
             ['/settings/sender', 'Sender', () => <SenderCard settings={data} />],
-            ['/settings/sending', 'Sending service', () => (
+            // Behind StudioHub email is set up there, unless a service was chosen here.
+            ...(data.email_from_hub ? [] : [['/settings/sending', 'Sending service', () => (
+              <>
+              {HUB && <UseHubEmail onDone={reload} />}
               <SendingServiceCard settings={data} onSaved={reload} ses={() => <SesCard settings={data} onSaved={reload} embedded />} />
-            )],
+              </>
+            )] as Tab]),
             ['/settings/bounces', 'Bounces', () => (data.provider.active === 'ses'
               ? <NotificationsCard settings={data} />
               : <BounceCard settings={data} />)],
-            ['/settings/domain', 'Domain', () => <DomainCard settings={data} />],
-            ['/settings/test', 'Test emails', () => <SmtpCard settings={data} />],
+            ...(data.email_from_hub ? [] : [
+              ['/settings/domain', 'Domain', () => <DomainCard settings={data} />],
+              ['/settings/test', 'Test emails', () => <SmtpCard settings={data} />],
+            ] as Tab[]),
             ['/settings/account', 'Account', () => (
               <>
                 <AccountCard />
@@ -74,6 +80,22 @@ function OwnerSettings() {
         }}
       </Loading>
     </>
+  );
+}
+
+/** For an account that chose its own sending service before StudioHub looked after email. */
+function UseHubEmail({ onDone }: { onDone: () => void }) {
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    await api('/sending/from-hub', 'POST');
+    onDone();
+  });
+  return (
+    <form class="card form-card" onSubmit={onSubmit}>
+      <h2>Use StudioHub's email</h2>
+      {error && <Notice tone="error">{error}</Notice>}
+      <p class="muted">Campaign is using a sending service of its own. StudioHub's email settings can do this for every app.</p>
+      <div class="actions"><Button type="submit" busy={busy}>Use StudioHub's email</Button></div>
+    </form>
   );
 }
 

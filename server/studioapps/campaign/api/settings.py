@@ -145,6 +145,8 @@ class SettingsOut(BaseModel):
     """Where this account's public pages are: sign-up forms, unsubscribe, webhooks."""
     locked: dict[str, str | None] = {}
     """Behind StudioHub: groups the hub holds ("business", "sender"), with where to change them."""
+    email_from_hub: bool = False
+    """Behind StudioHub, and email is set up there rather than here."""
 
 
 class SmtpIn(Strict):
@@ -217,6 +219,7 @@ def _read(conn: Db, app: AppSettings, public_base: str) -> dict[str, Any]:
         "base_url": app.base_url,
         "public_base": public_base,
         "locked": shared.locked(conn, app.hub),
+        "email_from_hub": shared.email_from_hub(conn, app.hub),
     }
 
 

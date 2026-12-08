@@ -31,6 +31,6 @@ VOLUME ["/data"]
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health')"
+  CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:8080' + ('/_studio/health' if os.environ.get('STUDIO_HUB', 'off').lower() in ('on', '1', 'true', 'yes') else '/api/v1/health'))"
 
 CMD ["campaign", "serve", "--host", "0.0.0.0", "--port", "8080"]

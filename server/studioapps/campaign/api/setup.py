@@ -7,7 +7,7 @@ from typing import Any
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Request
 
-from .. import aws_setup, ses
+from .. import aws_setup, ses, shared
 from .. import domain as domain_checks
 from ..config import Settings as AppSettings
 from ..deps import Db, ReadKey, place_of
@@ -26,6 +26,15 @@ STEPS = ("business", "sender", "provider", "domain", "notifications", "productio
 def setup_status(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
     """Each step is checked live: Amazon calls are made only once SES is connected."""
     app: AppSettings = request.app.state.settings
+    if shared.email_from_hub(conn, app.hub):
+        return {  # the business's details and email are set up in StudioHub
+            "steps": [],
+            "complete": True,
+            "provider": settings.active_provider(conn) or None,
+            "domain": "",
+            "base_url": app.base_url,
+            "https": app.base_url.startswith("https://"),
+        }
     business = settings.get_group(conn, "business", Business)
     sender = settings.get_group(conn, "sender", Sender)
     active = settings.active_provider(conn)

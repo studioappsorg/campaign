@@ -19,7 +19,7 @@ from studioapps.campaign.accounts import hash_password
 from studioapps.campaign.app import create_app
 from studioapps.campaign.auth import create_key, parse_scopes
 from studioapps.campaign.config import Settings
-from studioapps.campaign.db import _migrations, _statements, connect, migrate_main, transaction
+from studioapps.campaign.db import ACCOUNT, connect, migrate_main, migrations, statements, transaction
 from studioapps.campaign.worker import Workers
 
 from .test_sending import FakeProvider
@@ -264,10 +264,10 @@ def _old_install(settings: Settings) -> dict[str, Any]:
     settings.data_dir.mkdir(parents=True)
     conn = sqlite3.connect(settings.database_path)
     conn.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)")
-    for version, name, script in _migrations():
+    for version, name, script in migrations(ACCOUNT):
         if version > 7:
             break
-        for statement in _statements(script):
+        for statement in statements(script):
             conn.execute(statement)
         conn.execute("INSERT INTO schema_migrations VALUES (?, ?, '2026-01-01')", (version, name))
     conn.execute(
@@ -332,10 +332,10 @@ def test_upgrading_an_install_nobody_had_set_up(tmp_path: Path) -> None:
     settings.data_dir.mkdir(parents=True)
     conn = sqlite3.connect(settings.database_path)
     conn.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)")
-    for version, name, script in _migrations():
+    for version, name, script in migrations(ACCOUNT):
         if version > 7:
             break
-        for statement in _statements(script):
+        for statement in statements(script):
             conn.execute(statement)
         conn.execute("INSERT INTO schema_migrations VALUES (?, ?, '2026-01-01')", (version, name))
     conn.commit()

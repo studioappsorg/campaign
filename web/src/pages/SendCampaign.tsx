@@ -83,7 +83,7 @@ function SendForm({ initial, lists, settings, account, images }: {
     [campaign.lists.length > 0, 'It goes to at least one list'],
     [campaign.audience > 0, campaign.lists.length ? `${count(campaign.audience, 'person', 'people')} will get it` : 'Somebody will get it'],
     [!images.problems.length, 'Every image can be seen by recipients', `/campaigns/${campaign.id}`],
-    [Boolean(account.provider), account.label ? `Sending through ${account.label}` : account.provider ? `Sending through ${account.provider}` : 'A sending service is chosen', '/settings/sending'],
+    [Boolean(account.provider), account.label ? `Sending through ${account.label}` : account.provider ? `Sending through ${account.provider}` : settings.email_from_hub ? 'Email is set up in StudioHub' : 'A sending service is chosen', settings.email_from_hub ? undefined : '/settings/sending'],
   ];
   const ready = checks.every(([ok]) => ok) && !saveError;
 

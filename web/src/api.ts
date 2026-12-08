@@ -419,6 +419,8 @@ export interface Settings {
   public_base: string;
   /** Behind StudioHub: groups the hub holds, with the hub page to change them on. */
   locked?: { business: string | null; sender: string | null };
+  /** Behind StudioHub, and email is set up there rather than here. */
+  email_from_hub: boolean;
 }
 
 export type ProviderName = 'postmark' | 'mailgun' | 'smtp2go' | 'authsmtp' | 'smtp' | 'ses';

@@ -21,8 +21,6 @@ export const NAV = [
   ...(HUB ? [] : [{ href: '/users', label: 'Users' }]),
 ];
 
-export const SETTINGS_REASON = 'Only owners can change settings. Ask your account owner.';
-
 /** Fired when a setup step may have changed, so the reminder's count updates. */
 export const setupChanged = new EventTarget();
 
@@ -50,20 +48,12 @@ export function AppBar() {
     <header class="app-bar">
       <Brand link />
       <nav aria-label="Main" class="app-bar__nav">
-        {NAV.map((item) =>
-          item.owners && !owner ? (
-            // Everyone sees Settings; only owners can open it (StudioHub design §3.5).
-            <span key={item.href} class="app-bar__link app-bar__link--disabled" aria-disabled="true" tabIndex={0}
-                  title={SETTINGS_REASON} aria-label={`${item.label}: ${SETTINGS_REASON}`}>
-              {item.label}
-            </span>
-          ) : (
-            <Link key={item.href} href={item.href} class={`app-bar__link${current(item.href) ? ' is-active' : ''}`}
-                  aria-current={current(item.href) ? 'page' : undefined}>
-              {item.label}
-            </Link>
-          ),
-        )}
+        {NAV.filter((item) => owner || !item.owners).map((item) => (
+          <Link key={item.href} href={item.href} class={`app-bar__link${current(item.href) ? ' is-active' : ''}`}
+                aria-current={current(item.href) ? 'page' : undefined}>
+            {item.label}
+          </Link>
+        ))}
       </nav>
       {owner && <SetupNudge active={path === '/setup'} />}
       <div class="app-bar__user">
