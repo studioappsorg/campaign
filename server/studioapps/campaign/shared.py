@@ -9,7 +9,9 @@ its screens work on those, standalone exactly as before. Behind the hub:
   everything that reads those (footers, the sender, test sends, bulk sending) uses them;
 - the Business and Sender cards show those fields locked, with "Change in StudioHub";
 - bulk sending starts out using the hub's `sending` section when no sending service has been
-  chosen in Campaign. Choosing one in Campaign keeps it (design §5.3).
+  chosen in Campaign. Choosing one in Campaign keeps it (design §5.3);
+- a bulk server or address set in StudioHub (Settings > Bulk email) is used for campaigns, even
+  over a service chosen here, until it's taken out there. Other email never goes that way.
 
 Out of the hub (STUDIO_HUB=off), the "from StudioHub" mark is ignored, so the last values
 the hub sent are editable again.
@@ -28,6 +30,8 @@ from .repositories import settings as groups
 USES = ["profile", "branding", "regional", "sending", "roles"]
 CHANGE_IN_HUB = "/business"
 _PROVIDER_FROM_HUB = "provider_from_hub"
+_BEFORE_BULK = "provider_before_bulk"
+"""The service in use before StudioHub's bulk server took over, to go back to."""
 
 
 def store(conn: sqlite3.Connection) -> SettingsStore:
@@ -78,8 +82,16 @@ def offered(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
 # --------------------------------------------------------------------------- shared → Campaign
 
 
-def apply(conn: sqlite3.Connection, sections: dict[str, dict[str, Any]], version: int) -> list[str]:
-    """Store what the hub sent and copy it into Campaign's own groups. Call inside a transaction."""
+def apply(
+    conn: sqlite3.Connection,
+    sections: dict[str, dict[str, Any]],
+    version: int,
+    bulk: dict[str, Any] | None = None,
+) -> list[str]:
+    """Store what the hub sent and copy it into Campaign's own groups. Call inside a transaction.
+    `bulk` None: a hub that doesn't know about it."""
+    if bulk is not None and not bulk.get("smtp"):
+        _leave_bulk_server(conn)  # first, so the hub's usual server can take its place
     changed = store(conn).apply_from_hub({k: v for k, v in sections.items() if k in USES}, version)
     s = store(conn)
     if "profile" in changed:
@@ -106,7 +118,44 @@ def apply(conn: sqlite3.Connection, sections: dict[str, dict[str, Any]], version
             )
         if updates:
             groups.put_group(conn, "brand", brand.model_copy(update=updates))
+    if bulk is not None:
+        _bulk(conn, bulk)
     return changed
+
+
+def _bulk(conn: sqlite3.Connection, bulk: dict[str, Any]) -> None:
+    """The bulk address and server, over what the usual ones just set."""
+    if bulk.get("from_email"):
+        sender = groups.get_group(conn, "sender", groups.Sender)
+        groups.put_group(
+            conn,
+            "sender",
+            groups.Sender(
+                from_name=bulk.get("from_name") or sender.from_name,
+                from_email=bulk["from_email"],
+                reply_to=sender.reply_to,
+            ),
+        )
+    if bulk.get("smtp"):
+        if not groups.get_value(conn, _BEFORE_BULK):
+            active = groups.get_group(conn, "provider", groups.ProviderChoice).active
+            own = not groups.get_value(conn, _PROVIDER_FROM_HUB)
+            groups.put_value(conn, _BEFORE_BULK, {"active": active, "own": own})
+        relay = groups.get_group(conn, "relay", groups.RelaySettings)
+        groups.put_group(
+            conn, "relay", groups.RelaySettings.model_validate(relay.model_dump() | bulk["smtp"])
+        )
+        groups.put_group(conn, "provider", groups.ProviderChoice(active="smtp"))
+        groups.put_value(conn, _PROVIDER_FROM_HUB, True)
+
+
+def _leave_bulk_server(conn: sqlite3.Connection) -> None:
+    before = groups.get_value(conn, _BEFORE_BULK)
+    if not before:
+        return
+    groups.put_value(conn, _BEFORE_BULK, None)
+    groups.put_group(conn, "provider", groups.ProviderChoice(active=before["active"]))
+    groups.put_value(conn, _PROVIDER_FROM_HUB, not before["own"])
 
 
 def _sending(conn: sqlite3.Connection, sending: Sending) -> None:
