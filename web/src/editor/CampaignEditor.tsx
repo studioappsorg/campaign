@@ -8,6 +8,7 @@ import { api, type Campaign, type CampaignDocument, type SectionLibrary } from '
 import { AppBar } from '../nav';
 import { Link, navigate, onLeave } from '../router';
 import { Button, describe, Notice } from '../ui';
+import { useEmailScheme } from '../theme';
 import { BrandPanel, EmailDetails, SectionInspector, type Details } from './Inspector';
 import { createSection, duplicate, insertAfter, moveTo, remove, updateSetting } from './model';
 import { Outline, type Selection } from './Outline';
@@ -63,8 +64,9 @@ function Editor({ initial, library }: { initial: Campaign; library: SectionLibra
   const [selection, setSelection] = useState<Selection>(initial.document.sections[0]?.id ?? 'email');
   // How you last previewed is how the next campaign opens.
   const [device, setDevice] = usePref('editor-device', 'desktop', oneOf('desktop', 'mobile'));
-  // Which of the email's palettes is being edited and previewed (Brand & style → Colours).
-  const [scheme, setScheme] = usePref('editor-scheme', 'light', oneOf('light', 'dark'));
+  // The email's light or dark version, whichever mode the app is in. Brand & style → Colours can
+  // show the other one, to change its colours.
+  const [scheme, setScheme] = useEmailScheme();
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [saveError, setSaveError] = useState<string | null>(null);
   const firstRender = useRef(true);

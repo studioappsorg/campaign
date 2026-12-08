@@ -8,6 +8,7 @@ import { Button, CopyText, count, describe, formatDate, Loading, Notice, PageHea
 import { Stat } from './Import';
 import { STATUS_LABELS } from './Campaigns';
 import { forScheme } from '../editor/Preview';
+import { useEmailScheme } from '../theme';
 
 const LIVE = new Set(['scheduled', 'sending', 'paused']);
 
@@ -154,11 +155,12 @@ function Report({ campaign, stats, reload }: { campaign: Campaign; stats: Campai
 }
 
 function SentEmail({ id }: { id: string }) {
-  const [email] = useLoad(() => api<RenderedEmail>(`/campaigns/${id}/preview`, 'POST', {}), [id]);
+  const [scheme] = useEmailScheme();
+  const [email] = useLoad(() => api<RenderedEmail>(`/campaigns/${id}/preview`, 'POST', { scheme }), [id, scheme]);
   return (
     <Loading result={email}>
       {() => email.state === 'ready' && (
-        <iframe class="report__frame" title="The email" sandbox="" style={{ colorScheme: 'light' }} srcDoc={forScheme(email.data.html)} />
+        <iframe class="report__frame" title="The email" sandbox="" style={{ colorScheme: scheme }} srcDoc={forScheme(email.data.html)} />
       )}
     </Loading>
   );
