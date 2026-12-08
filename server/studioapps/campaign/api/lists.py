@@ -92,9 +92,15 @@ def list_members(
     _: ReadKey,
     page: Paging,
     status: Annotated[Literal["pending", "subscribed", "unsubscribed"] | None, Query()] = None,
+    offset: Annotated[
+        int | None, Query(ge=0, description="Instead of a cursor: skip this many, and get `total` too")
+    ] = None,
 ) -> dict[str, Any]:
     _require_list(conn, list_id)
-    return page.result(lists.members_page(conn, list_id, status=status, after=page.after, limit=page.limit))
+    after = page.after if offset is None else None
+    rows = lists.members_page(conn, list_id, status=status, after=after, limit=page.limit, offset=offset)
+    total = None if offset is None else lists.members_count(conn, list_id, status)
+    return {**page.result(rows), "total": total}
 
 
 @router.post("/{list_id}/members", response_model=MembersAddResult, summary="Subscribe contacts")

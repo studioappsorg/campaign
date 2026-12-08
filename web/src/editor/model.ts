@@ -12,21 +12,21 @@ export const FONT_OPTIONS: Array<[stack: string, label: string]> = [
 ];
 
 export const PALETTE_LABELS: Record<keyof Palette, string> = {
-  outer: 'Outside background',
-  background: 'Email background',
-  featured: 'Feature backgrounds',
-  text: 'Body text',
+  outer: 'Around the email',
+  background: 'Background',
+  featured: 'Tinted blocks',
+  text: 'Main words',
   heading: 'Headings',
   link: 'Links',
   accent: 'Buttons',
-  buttonText: 'Button text',
+  buttonText: 'Words on buttons',
 };
 
 export const LAYOUT_LIMITS = {
-  width: { label: 'Email width (px)', min: 400, max: 900 },
-  padding: { label: 'Side padding (px)', min: 8, max: 70 },
-  radius: { label: 'Corner radius (px)', min: 0, max: 32 },
-  fontSize: { label: 'Text size (px)', min: 12, max: 24 },
+  width: { label: 'Email width', min: 400, max: 900 },
+  padding: { label: 'Space at the sides', min: 8, max: 70 },
+  radius: { label: 'Rounded corners', min: 0, max: 32 },
+  fontSize: { label: 'Size of the words', min: 12, max: 24 },
 } as const;
 
 export type LayoutKey = keyof typeof LAYOUT_LIMITS;

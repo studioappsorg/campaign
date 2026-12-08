@@ -10,9 +10,11 @@
  * and follows it when the panels are resized.
  */
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api, type CampaignDocument, type RenderedEmail } from '../api';
 import { describe } from '../ui';
+import type { Clicked } from './groups';
 import { cssId } from './model';
 
 const RENDER_DELAY_MS = 250;
@@ -24,7 +26,9 @@ interface Props {
   scheme: 'light' | 'dark';
   device: 'desktop' | 'mobile';
   selected: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, clicked: Clicked) => void;
+  /** Buttons for the selected block, shown on it. */
+  tools?: ComponentChildren;
 }
 
 const EDITOR_STYLES = `
@@ -33,13 +37,17 @@ const EDITOR_STYLES = `
   [class*="ms-s-"]:hover { outline: 2px dashed rgba(71, 104, 218, .45); outline-offset: -2px; }
 `;
 
-export function Preview({ document, subject, preheader, scheme, device, selected, onSelect }: Props) {
+export function Preview({ document, subject, preheader, scheme, device, selected, onSelect, tools }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [height, setHeight] = useState<number | null>(null);
+  /** Where the selected block is, within the preview. */
+  const [spot, setSpot] = useState<{ top: number; bottom: number; right: number; middle: number } | null>(null);
   const resize = useRef<ResizeObserver | null>(null);
   const ids = useRef(new Map<string, string>());
+  /** A block just added, until the email has it. */
+  const toReveal = useRef<string | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -87,6 +95,10 @@ export function Preview({ document, subject, preheader, scheme, device, selected
     resize.current?.disconnect();
     resize.current = new ResizeObserver(measure);
     resize.current.observe(doc.body);
+    const added = toReveal.current;
+    if (added) setTimeout(() => {  // once the frame is as tall as the email
+      if (frame.current && reveal(frame.current, added)) toReveal.current = null;
+    }, 60);
     for (const image of doc.images) image.addEventListener('load', measure);
 
     doc.addEventListener('click', (event) => {
@@ -95,7 +107,13 @@ export function Preview({ document, subject, preheader, scheme, device, selected
       const sectionEl = target?.closest('[class*="ms-s-"]');
       const token = sectionEl && [...sectionEl.classList].find((c) => c.startsWith('ms-s-'));
       const id = token && ids.current.get(token.slice(5));
-      if (id) onSelectRef.current(id);
+      if (!id) return;
+      const piece = target?.closest('a, p, li, h1, h2, h3, h4, td, div');
+      onSelectRef.current(id, { words: piece?.textContent ?? '', picture: target?.tagName === 'IMG' });
+    });
+    // Undo and the like work while the email has the keyboard, too.
+    doc.addEventListener('keydown', (event) => {
+      if (!window.dispatchEvent(new KeyboardEvent('keydown', { ...keys(event), cancelable: true }))) event.preventDefault();
     });
   };
 
@@ -106,9 +124,23 @@ export function Preview({ document, subject, preheader, scheme, device, selected
     if (doc) paintSelection(doc, selected);
   }, [selected, html]);
 
+  useLayoutEffect(() => {
+    const place = () => setSpot(frame.current && selected ? spotOf(frame.current, selected) : null);
+    place();
+    const watch = new ResizeObserver(place);
+    if (frame.current) watch.observe(frame.current);
+    frame.current?.addEventListener('load', place);
+    const el = frame.current;
+    return () => {
+      watch.disconnect();
+      el?.removeEventListener('load', place);
+    };
+  }, [selected, html, height, device]);
+
   // Bring a newly selected section into view (choosing it in the outline, or adding one).
   useEffect(() => {
-    if (selected && frame.current) reveal(frame.current, selected);
+    toReveal.current = selected;
+    if (selected && frame.current && reveal(frame.current, selected)) toReveal.current = null;
   }, [selected]);
 
   return (
@@ -127,6 +159,7 @@ export function Preview({ document, subject, preheader, scheme, device, selected
           onLoad={onLoad}
         />
       )}
+      {tools && spot && <div class="block-tools" style={{ top: `${spot.top}px`, left: `${spot.right}px` }}>{tools}</div>}
     </div>
   );
 }
@@ -167,11 +200,11 @@ function contentHeight(doc: Document): number {
 }
 
 /** Scroll the canvas just enough to show the selected section. */
-function reveal(frame: HTMLIFrameElement, selected: string): void {
+function reveal(frame: HTMLIFrameElement, selected: string): boolean {
   const doc = frame.contentDocument;
   const el = doc?.querySelector(`.ms-s-${CSS.escape(cssId(selected))}`);
   const canvas = frame.closest('.editor__canvas');
-  if (!el || !canvas) return;
+  if (!el || !canvas) return false;
   const view = canvas.getBoundingClientRect();
   const top = frame.getBoundingClientRect().top + el.getBoundingClientRect().top;
   const bottom = top + el.getBoundingClientRect().height;
@@ -183,4 +216,23 @@ function reveal(frame: HTMLIFrameElement, selected: string): void {
     const by = Math.min(bottom - view.bottom + margin, top - view.top - margin);
     canvas.scrollBy({ top: by, behavior: 'smooth' });
   }
+  return true;
+}
+
+const keys = (e: KeyboardEvent): KeyboardEventInit =>
+  ({ key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey });
+
+/** A block's place, measured from the preview's top left. */
+function spotOf(frame: HTMLIFrameElement, selected: string): { top: number; bottom: number; right: number; middle: number } | null {
+  const pieces = [...(frame.contentDocument?.querySelectorAll(`.ms-s-${CSS.escape(cssId(selected))}`) ?? [])].map((el) => el.getBoundingClientRect());
+  if (!pieces.length) return null;
+  const top = frame.offsetTop + frame.clientTop;
+  const left = frame.offsetLeft + frame.clientLeft;
+  const right = Math.max(...pieces.map((r) => r.right));
+  return {
+    top: top + Math.min(...pieces.map((r) => r.top)),
+    bottom: top + Math.max(...pieces.map((r) => r.bottom)),
+    right: left + right,
+    middle: left + (Math.min(...pieces.map((r) => r.left)) + right) / 2,
+  };
 }

@@ -19,7 +19,7 @@ The section types available to every email, shared by the server renderer and th
 | `{{brand.<name>}}` | Brand values: colours, `fontSize`, `padding`, `width`, `fonts.heading/body/small`, plus `h2`, `h3`, `small` style strings, `muted` and `divider` colours |
 | `{{merge.unsubscribe_url}}` | Becomes each recipient's own unsubscribe link at send time |
 
-Every section has a `featured` toggle (Feature background): when on, its `<mj-section>` gets the
+Every section has a `featured` toggle (Tinted background in the editor): when on, its `<mj-section>` gets the
 `ms-featured` class and `background-color="{{brand.featured}}"`, so it uses the brand's feature colour
 (and its dark-mode version). Feature, Offer, Image + Text and Footer default to on.
 

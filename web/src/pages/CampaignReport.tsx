@@ -137,7 +137,7 @@ function Report({ campaign, stats, reload }: { campaign: Campaign; stats: Campai
         {stats.skipped > 0 && <Stat value={stats.skipped} label="skipped" />}
       </div>
       {stats.sent > 0 && !tracked && (
-        <p class="hint">Deliveries, bounces and spam reports appear here once Amazon SES notifications are set up in <Link href="/settings#ses">Settings</Link>.</p>
+        <p class="hint">Deliveries, bounces and spam reports appear here once Amazon SES notifications are set up in <Link href="/settings/bounces">Settings</Link>.</p>
       )}
       {stats.skipped > 0 && (
         <p class="hint">Skipped people unsubscribed or became unreachable after the campaign was scheduled, or it was stopped before reaching them.</p>

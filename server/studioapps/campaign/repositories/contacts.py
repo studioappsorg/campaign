@@ -176,8 +176,11 @@ def page(
     tag: str | None = None,
     email: str | None = None,
     search: str | None = None,
+    offset: int | None = None,
+    total: list[int] | None = None,
 ) -> list[dict[str, Any]]:
-    """One page of contacts in ID order, fetching limit + 1 rows to detect a next page."""
+    """One page of contacts in ID order, fetching limit + 1 rows to detect a next page. With an
+    `offset`, newest first, and how many match altogether is put in `total`."""
     where: list[str] = []
     params: list[Any] = []
     if search:
@@ -206,8 +209,10 @@ def page(
     sql = "SELECT c.* FROM contacts c"
     if where:
         sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY c.id LIMIT ?"
-    params.append(limit + 1)
+    if offset is not None and total is not None:
+        total.append(conn.execute(sql.replace("c.*", "COUNT(*)", 1), params).fetchone()[0])
+    sql += " ORDER BY c.id LIMIT ?" if offset is None else " ORDER BY c.id DESC LIMIT ? OFFSET ?"
+    params += [limit + 1] if offset is None else [limit + 1, offset]
     return hydrate(conn, conn.execute(sql, params).fetchall())
 
 

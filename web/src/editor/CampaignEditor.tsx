@@ -1,20 +1,24 @@
 /**
- * The email editor: outline on the left, the live preview in the middle, settings
- * on the right. Every change is saved automatically a moment after it's made.
+ * The email editor. The email is in the middle: click any part of it to change it. On the left,
+ * blocks to add; on the right, the part that's selected, the email's look and its subject.
+ * Only the email scrolls. Every change saves itself a moment after it's made, and can be undone.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { api, type Campaign, type CampaignDocument, type SectionLibrary } from '../api';
+import { api, type Campaign, type SectionLibrary } from '../api';
 import { AppBar } from '../nav';
 import { Link, navigate, onLeave } from '../router';
 import { Button, describe, Notice } from '../ui';
 import { useEmailScheme } from '../theme';
-import { BrandPanel, EmailDetails, SectionInspector, type Details } from './Inspector';
+import { useSession } from '../session';
+import { AddBlocks, BlockOrder } from './Blocks';
+import { fieldAt, type Clicked } from './groups';
+import { useHistory } from './history';
+import { BlockPanel, LookPanel, PartTabs, SubjectPanel, type Details, type GoTo } from './Inspector';
 import { createSection, duplicate, insertAfter, moveTo, remove, updateSetting } from './model';
-import { Outline, type Selection } from './Outline';
 import { Preview } from './Preview';
 import { Splitter, usePanelWidths } from './Splitter';
-import { oneOf, usePref } from '../prefs';
+import { isBoolean, oneOf, usePref } from '../prefs';
 
 const SAVE_DELAY_MS = 800;
 type SaveState = 'saved' | 'pending' | 'saving' | 'error';
@@ -57,11 +61,18 @@ export function CampaignEditor({ campaignId }: { campaignId: string }) {
 
 function Editor({ initial, library }: { initial: Campaign; library: SectionLibrary }) {
   const readOnly = initial.status !== 'draft';
-  const [document, setDocument] = useState<CampaignDocument>(initial.document);
+  const { session } = useSession();
+  const { document, change: setDocument, undo, redo, canUndo, canRedo } = useHistory(initial.document);
   const [details, setDetails] = useState<Details>({
     name: initial.name, subject: initial.subject, preheader: initial.preheader,
   });
-  const [selection, setSelection] = useState<Selection>(initial.document.sections[0]?.id ?? 'email');
+  const [selected, setSelected] = useState<string | null>(initial.document.sections[0]?.id ?? null);
+  const [left, setLeft] = useState<'add' | 'order'>(readOnly ? 'order' : 'add');
+  const [right, setRight] = useState<'block' | 'look' | 'subject'>('block');
+  const [goTo, setGoTo] = useState<GoTo | null>(null);
+  const [message, setMessage] = useState<{ words: string; undo?: boolean; bad?: boolean } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [hint, setHint] = usePref('editor-hint', true, isBoolean);
   // How you last previewed is how the next campaign opens.
   const [device, setDevice] = usePref('editor-device', 'desktop', oneOf('desktop', 'mobile'));
   // The email's light or dark version, whichever mode the app is in. Brand & style → Colours can
@@ -129,15 +140,70 @@ function Editor({ initial, library }: { initial: Campaign; library: SectionLibra
     return () => window.removeEventListener('beforeunload', warn);
   }, [saveState]);
 
-  const selectedSection = selection !== 'email' && selection !== 'brand' ? selection : null;
+  const select = (id: string, clicked?: Clicked) => {
+    setSelected(id);
+    setRight('block');
+    const section = document.sections.find((x) => x.id === id);
+    const definition = section && library.sections[section.type];
+    const key = clicked && section && definition ? fieldAt(section, definition, clicked) : null;
+    if (key) setGoTo((g) => ({ key, turn: (g?.turn ?? 0) + 1 }));
+  };
 
-  const addSection = useCallback((type: string) => {
+  const addBlock = (type: string) => {
     const definition = library.sections[type];
     if (!definition) return;
     const section = createSection(type, definition);
-    setDocument((doc) => insertAfter(doc, section, selectedSection));
-    setSelection(section.id);
-  }, [library, selectedSection]);
+    setDocument((doc) => insertAfter(doc, section, selected));
+    setSelected(section.id);
+    setRight('block');
+  };
+  const copyBlock = (id: string) => {
+    const [next, copyId] = duplicate(document, id);
+    setDocument(next);
+    select(copyId);
+  };
+  const deleteBlock = (id: string) => {
+    const index = document.sections.findIndex((x) => x.id === id);
+    const next = remove(document, id);
+    setDocument(next);
+    setSelected(next.sections[Math.min(index, next.sections.length - 1)]?.id ?? null);
+    setMessage({ words: 'Block deleted.', undo: true });
+  };
+  const move = (id: string, index: number) => setDocument((doc) => moveTo(doc, id, index));
+
+  useEffect(() => {
+    if (!message) return;
+    const gone = setTimeout(() => setMessage(null), message.bad ? 12000 : 6000);
+    return () => clearTimeout(gone);
+  }, [message]);
+
+  // Ctrl or Cmd + Z, except in a box being typed in, which has its own.
+  useEffect(() => {
+    if (readOnly) return;
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      e.preventDefault();
+      if (k === 'y' || e.shiftKey) redo(); else undo();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [undo, redo, readOnly]);
+
+  const sendTest = async () => {
+    setTesting(true);
+    try {
+      if (pending.current.waiting) await pending.current.save();
+      await api(`/campaigns/${initial.id}/test`, 'POST', { to: [session.user.email] });
+      setMessage({ words: `Sent to ${session.user.email}. Check your inbox in a minute.` });
+    } catch (e) {
+      setMessage({ words: `The test didn't send: ${describe(e)}`, bad: true });
+    } finally {
+      setTesting(false);
+    }
+  };
 
   // Download the design and words as a template file, to reuse, share or send to the gallery.
   const saveAsTemplate = async () => {
@@ -153,10 +219,15 @@ function Editor({ initial, library }: { initial: Campaign; library: SectionLibra
     }
   };
 
-  const moveBy = (delta: -1 | 1) => {
-    if (!selectedSection) return;
-    setDocument((doc) => moveTo(doc, selectedSection, doc.sections.findIndex((s) => s.id === selectedSection) + delta));
-  };
+  const at = document.sections.findIndex((x) => x.id === selected);
+  const tools = !readOnly && selected && at >= 0 && (
+    <>
+      <button type="button" title="Move up" aria-label="Move up" disabled={at === 0} onClick={() => move(selected, at - 1)}>↑</button>
+      <button type="button" title="Move down" aria-label="Move down" disabled={at === document.sections.length - 1} onClick={() => move(selected, at + 1)}>↓</button>
+      <button type="button" onClick={() => copyBlock(selected)}>Copy</button>
+      <button type="button" onClick={() => deleteBlock(selected)}>Delete</button>
+    </>
+  );
 
   return (
     <div class="editor">
@@ -168,14 +239,20 @@ function Editor({ initial, library }: { initial: Campaign; library: SectionLibra
           <SaveStatus state={readOnly ? 'readonly' : saveState} />
         </div>
         <div class="editor__controls">
-          <div class="segmented" role="group" aria-label="Preview width">
-            <button type="button" class={device === 'desktop' ? 'is-active' : ''} onClick={() => setDevice('desktop')}>Desktop</button>
-            <button type="button" class={device === 'mobile' ? 'is-active' : ''} onClick={() => setDevice('mobile')}>Mobile</button>
+          {!readOnly && (
+            <div class="segmented" role="group" aria-label="Undo and redo">
+              <button type="button" disabled={!canUndo} onClick={undo} title="Take back the last change">↶ Undo</button>
+              <button type="button" disabled={!canRedo} onClick={redo} title="Put it back" aria-label="Redo">↷</button>
+            </div>
+          )}
+          <div class="segmented" role="group" aria-label="See it on">
+            <button type="button" class={device === 'desktop' ? 'is-active' : ''} aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>Computer</button>
+            <button type="button" class={device === 'mobile' ? 'is-active' : ''} aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}>Phone</button>
           </div>
-          <Button onClick={() => void saveAsTemplate()}>Save as template</Button>
+          {!readOnly && <Button busy={testing} onClick={() => void sendTest()}>Send me a test</Button>}
           {readOnly
             ? <Link href={`/campaigns/${initial.id}/report`} class="btn btn--plain">Report</Link>
-            : <Button variant="primary" onClick={goSend}>Send…</Button>}
+            : <Button variant="primary" onClick={goSend}>Next: send →</Button>}
         </div>
       </header>
 
@@ -192,63 +269,59 @@ function Editor({ initial, library }: { initial: Campaign; library: SectionLibra
 
       <div class="editor__body" ref={body}
            style={`--left: ${widths.left}px; --right: ${widths.right}px`}>
-        <aside class="editor__panel editor__panel--left">
-          <Outline
-            document={document}
-            library={library}
-            selection={selection}
-            readOnly={readOnly}
-            onSelect={setSelection}
-            onAdd={addSection}
-            onMove={(id, index) => setDocument((doc) => moveTo(doc, id, index))}
-          />
+        <aside class="editor__panel editor__panel--left" aria-label="Blocks">
+          {!readOnly && <PartTabs label="Blocks" parts={[['add', '＋ Add'], ['order', '☰ Order']]} at={left} onPart={setLeft} />}
+          {left === 'add'
+            ? <AddBlocks library={library} onAdd={addBlock} />
+            : <BlockOrder document={document} library={library} selected={selected} readOnly={readOnly}
+                          onSelect={select} onMove={move} onDuplicate={copyBlock} onDelete={deleteBlock} />}
         </aside>
         <Splitter side="left" width={widths.left} onResize={(w) => resize('left', w)} label="Resize the sections panel" />
 
         <main class="editor__canvas" style={{ background: document.brand[scheme].outer, ...scrollbarFor(document.brand[scheme].outer) }}>
+          {hint && !readOnly && (
+            <p class="canvas-hint">
+              <strong>Click anything in the email to change it.</strong>
+              <button type="button" onClick={() => setHint(false)}>Got it</button>
+            </p>
+          )}
           <Preview
             document={document}
             subject={details.subject}
             preheader={details.preheader}
             scheme={scheme}
             device={device}
-            selected={selectedSection}
-            onSelect={setSelection}
+            selected={selected}
+            onSelect={select}
+            tools={tools || undefined}
           />
         </main>
 
         <Splitter side="right" width={widths.right} onResize={(w) => resize('right', w)} label="Resize the settings panel" />
-        <aside class="editor__panel editor__panel--right">
-          {selection === 'email' && (
-            <EmailDetails details={details} readOnly={readOnly} onChange={(change) => setDetails((d) => ({ ...d, ...change }))} />
+        <aside class="editor__panel editor__panel--right" aria-label="Change it">
+          <PartTabs label="What to change" at={right} onPart={setRight}
+                    parts={[['block', '✎ Edit'], ['look', '🎨 Look'], ['subject', details.subject.trim() || readOnly ? '✉ Subject' : <>✉ Subject <span class="dot" title="Needs a subject line" /></>]]} />
+          {right === 'subject' && (
+            <SubjectPanel details={details} from={initial.from_name || session.account?.name || ''} readOnly={readOnly}
+                          onChange={(change) => setDetails((d) => ({ ...d, ...change }))} onSaveTemplate={() => void saveAsTemplate()} />
           )}
-          {selection === 'brand' && (
-            <BrandPanel document={document} library={library} scheme={scheme} readOnly={readOnly}
-                        onChange={setDocument} onScheme={setScheme} />
+          {right === 'look' && (
+            <LookPanel document={document} library={library} scheme={scheme} readOnly={readOnly}
+                       onChange={setDocument} onScheme={setScheme} />
           )}
-          {selectedSection && (
-            <SectionInspector
-              document={document}
-              library={library}
-              sectionId={selectedSection}
-              readOnly={readOnly}
-              onSetting={(key, value) => setDocument((doc) => updateSetting(doc, selectedSection, key, value))}
-              onMove={moveBy}
-              onDuplicate={() => {
-                const [next, copyId] = duplicate(document, selectedSection);
-                setDocument(next);
-                setSelection(copyId);
-              }}
-              onDelete={() => {
-                const index = document.sections.findIndex((s) => s.id === selectedSection);
-                const next = remove(document, selectedSection);
-                setDocument(next);
-                setSelection(next.sections[Math.min(index, next.sections.length - 1)]?.id ?? 'email');
-              }}
-            />
+          {right === 'block' && (
+            <BlockPanel document={document} library={library} sectionId={selected} readOnly={readOnly} goTo={goTo}
+                        onSetting={(key, value) => selected && setDocument((doc) => updateSetting(doc, selected, key, value))} />
           )}
         </aside>
       </div>
+      {message && (
+        <div class={`editor-message-bar${message.bad ? ' is-bad' : ''}`} role="status">
+          {message.words}
+          {message.undo && <button type="button" onClick={() => { undo(); setMessage(null); }}>Undo</button>}
+          <button type="button" aria-label="Close" onClick={() => setMessage(null)}>×</button>
+        </div>
+      )}
     </div>
   );
 }
