@@ -11,7 +11,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from .. import aws_setup, bounces, esp, notifications, ses
+from .. import aws_setup, bounces, esp, notifications, ses, shared
 from .. import domain as domain_checks
 from ..db import now, transaction
 from ..deps import Db, OwnerKey, ReadKey, place_of
@@ -101,8 +101,26 @@ def bounce_status(conn: Db, provider: str, base_url: str) -> str:
     return "none"
 
 
+@router.post("/from-hub", status_code=204, summary="Use StudioHub's email")
+def use_hub_email(request: Request, conn: Db, _: OwnerKey) -> None:
+    """Behind StudioHub: stop using the service chosen here."""
+    if not request.app.state.settings.hub:
+        raise ProblemError(409, "no-hub", "Campaign isn't behind StudioHub here")
+    with transaction(conn):
+        shared.use_hub_email(conn)
+
+
 @router.get("/account", summary="Sending service and its status")
-def sending_account(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
+def sending_account(request: Request, conn: Db, key: ReadKey) -> dict[str, Any]:
+    found = _account(request, conn, key)
+    if shared.email_from_hub(conn, request.app.state.settings.hub):
+        # It's looked after there: nothing to set up here.
+        ready = bool(found["provider"])
+        found["warnings"] = [] if ready else ["Email isn't set up in StudioHub yet (Settings, Email)."]
+    return found
+
+
+def _account(request: Request, conn: Db, _: ReadKey) -> dict[str, Any]:
     base_url = place_of(request).public_base
     active = settings.active_provider(conn)
     if active == "ses":

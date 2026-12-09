@@ -1,5 +1,5 @@
 /**
- * Left panel: the blocks to add, and the email's blocks in order. Short enough not to scroll:
+ * Left panel: the blocks to add, and the email's blocks in order. Two columns of big buttons;
  * a long email's order comes a page at a time.
  */
 

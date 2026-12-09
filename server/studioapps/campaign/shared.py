@@ -201,6 +201,22 @@ def _sending(conn: sqlite3.Connection, sending: Sending) -> None:
         groups.put_value(conn, _PROVIDER_FROM_HUB, True)
 
 
+def email_from_hub(conn: sqlite3.Connection, hub_mode: bool) -> bool:
+    """Behind StudioHub email is set up there, so nothing here asks for it, unless the owner chose
+    a service in Campaign."""
+    chosen = groups.get_group(conn, "provider", groups.ProviderChoice).active
+    return hub_mode and not (chosen and not groups.get_value(conn, _PROVIDER_FROM_HUB))
+
+
+def use_hub_email(conn: sqlite3.Connection) -> None:
+    """Stop using the service chosen in Campaign. Call inside a transaction."""
+    groups.put_group(conn, "provider", groups.ProviderChoice(active=""))
+    groups.put_value(conn, _PROVIDER_FROM_HUB, True)
+    sender = groups.get_group(conn, "sender", groups.Sender)
+    _sending(conn, store(conn).get("sending"))
+    groups.put_group(conn, "sender", sender)  # it may be StudioHub's bulk address
+
+
 def chose_own_provider(conn: sqlite3.Connection) -> None:
     """The owner picked a sending service in Campaign: the hub's no longer replaces it."""
     groups.put_value(conn, _PROVIDER_FROM_HUB, False)

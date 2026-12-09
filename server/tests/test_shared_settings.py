@@ -242,3 +242,26 @@ def test_notifications_send_other_apps_email_in_the_brand(client: TestClient, be
     assert "1 Hay St" in sent.html
     conn = connect(where.database_path)
     assert conn.execute("SELECT COUNT(*) AS n FROM mail_queue WHERE status = 'sent'").fetchone()["n"] == 1
+
+
+def test_email_is_set_up_in_studiohub(client: TestClient) -> None:
+    """Nothing in Campaign asks for it, unless the owner chose a service here."""
+    v1 = "/mail/api/v1"
+    setup = client.get(f"{v1}/setup", headers=person()).json()
+    assert _settings(client)["email_from_hub"] and setup["complete"] and not setup["steps"]
+    warnings = client.get(f"{v1}/sending/account", headers=person()).json()["warnings"]
+    assert len(warnings) == 1 and "StudioHub" in warnings[0]
+
+    client.put("/_studio/accounts/acme-bakery/settings", json=DOC, headers=SIGNED)
+    account = client.get(f"{v1}/sending/account", headers=person()).json()
+    assert account["provider"] == "smtp" and account["warnings"] == []
+
+    client.patch(f"{v1}/settings", json={"provider": {"active": "postmark"}}, headers=person())
+    assert not _settings(client)["email_from_hub"]
+    assert client.get(f"{v1}/setup", headers=person()).json()["steps"]
+
+    assert client.post(f"{v1}/sending/from-hub", headers=person(role="user")).status_code == 403
+    assert client.post(f"{v1}/sending/from-hub", headers=person()).status_code == 204
+    now = _settings(client)
+    assert now["email_from_hub"] and now["provider"]["active"] == "smtp"
+    assert now["sender"]["from_email"] == "hello@acme.example"
