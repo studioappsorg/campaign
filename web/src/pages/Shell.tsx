@@ -2,6 +2,7 @@
 
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { RecordBox, recordPath, useScreen, type Opened } from '../recordbox';
 import { match, navigate, usePath } from '../router';
 import { CampaignEditor } from '../editor/CampaignEditor';
 import { Workspace } from '@studioapps/ui';
@@ -34,10 +35,7 @@ const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/contacts', () => <Contacts />],
   ['/contacts/import', () => <Import />],
   ['/contacts/suppressed', () => <Suppressions />],
-  ['/contacts/:id', (p) => <ContactDetail key={p.id} id={p.id!} />],
   ['/lists', () => <Lists />],
-  ['/lists/:id', (p) => <ListDetail key={p.id} id={p.id!} />],
-  ['/lists/:id/:tab', (p) => <ListDetail key={p.id} id={p.id!} />],
   ['/settings', () => <SettingsPage />],
   ['/settings/:tab', () => <SettingsPage />],
   ['/users', () => <Users />],
@@ -52,15 +50,26 @@ export function Shell() {
   return <AccountScreens key={session.account?.id ?? 'none'} />;
 }
 
+/** A contact or a list, in a box over its list. */
+function opened(path: string): Opened | null {
+  const contact = recordPath(path, '/contacts');
+  if (contact && !contact.rest) return { key: `c/${contact.id}`, behind: '/contacts', show: () => <ContactDetail id={contact.id} /> };
+  const list = recordPath(path, '/lists');
+  if (list) return { key: `l/${list.id}`, behind: '/lists', show: () => <ListDetail id={list.id} /> };
+  return null;
+}
+
 function AccountScreens() {
   const { session } = useSession();
   const rawPath = usePath();
+  const record = opened(rawPath);
+  const screen = useScreen(rawPath === '/' ? '/campaigns' : rawPath, record);
 
   // The home address shows campaigns; fix the address bar once listeners are in place.
   useEffect(() => {
     if (rawPath === '/') navigate('/campaigns', { replace: true });
   }, [rawPath]);
-  const path = rawPath === '/' ? '/campaigns' : rawPath;
+  const path = screen;
 
   // Without an account open, only your login and (for the administrator) the accounts list.
   if (!session.account && path !== '/account' && path !== '/accounts') {
@@ -85,7 +94,12 @@ function AccountScreens() {
     }
   }
 
-  return <Screen path={path}>{page ?? <NotFound />}</Screen>;
+  return (
+    <>
+      <Screen path={path}>{page ?? <NotFound />}</Screen>
+      {record && <RecordBox key={record.key} onClose={() => navigate(path)}>{record.show()}</RecordBox>}
+    </>
+  );
 }
 
 /** One screen, with what to do next on its left and how to do it on its right. */
