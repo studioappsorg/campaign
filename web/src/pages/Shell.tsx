@@ -53,7 +53,7 @@ export function Shell() {
 /** A contact or a list, in a box over its list. */
 function opened(path: string): Opened | null {
   const contact = recordPath(path, '/contacts');
-  if (contact && !contact.rest) return { key: `c/${contact.id}`, behind: '/contacts', show: () => <ContactDetail id={contact.id} /> };
+  if (contact && (!contact.rest || contact.rest === 'history')) return { key: `c/${contact.id}`, behind: '/contacts', show: () => <ContactDetail id={contact.id} /> };
   const list = recordPath(path, '/lists');
   if (list) return { key: `l/${list.id}`, behind: '/lists', show: () => <ListDetail id={list.id} /> };
   return null;

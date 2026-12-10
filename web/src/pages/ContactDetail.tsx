@@ -1,8 +1,9 @@
 /** One person: their details, the lists they're on, and the record of how they agreed. */
 
+import { Pages, Tabs } from '@studioapps/ui';
 import { useState } from 'preact/hooks';
 import { all, api, type ConsentEvent, type Contact, type MailingList } from '../api';
-import { Link, navigate } from '../router';
+import { Link, navigate, usePath } from '../router';
 import { Button, describe, Field, formatDate, fullName, Loading, Notice, PageHeader, useLoad, useSubmit } from '../ui';
 import { ConsentPicker, SUPPRESSION_LABELS } from './Contacts';
 
@@ -33,6 +34,7 @@ export function ContactDetail({ id }: { id: string }) {
 function Detail({ contact, history, lists, reload }: {
   contact: Contact; history: ConsentEvent[]; lists: MailingList[]; reload: () => void;
 }) {
+  const path = usePath();
   const [email, setEmail] = useState(contact.email);
   const [first, setFirst] = useState(contact.first_name);
   const [last, setLast] = useState(contact.last_name);
@@ -77,7 +79,8 @@ function Detail({ contact, history, lists, reload }: {
 
   return (
     <>
-      <PageHeader title={fullName(contact) || contact.email} intro={`Added ${formatDate(contact.created_at)}`} />
+      <PageHeader title={fullName(contact) || contact.email} intro={`Added ${formatDate(contact.created_at)}`}
+                  actions={<Button variant="danger" onClick={erase}>Erase…</Button>} />
       {contact.suppressed && (
         <Notice tone="error">
           {SUPPRESSION_LABELS[contact.suppressed]}: this address is never emailed.
@@ -86,6 +89,8 @@ function Detail({ contact, history, lists, reload }: {
       )}
       {error && <Notice tone="error">{error}</Notice>}
 
+      <Tabs label="This contact" address={path} tabs={[
+        [`/contacts/${contact.id}`, 'Details', () => (
       <div class="columns">
         <form class="card form-card" onSubmit={save.onSubmit}>
           <h2>Details</h2>
@@ -144,13 +149,16 @@ function Detail({ contact, history, lists, reload }: {
         </section>
       </div>
 
+        )],
+        [`/contacts/${contact.id}/history`, 'History', () => (
       <section class="card">
-        <h2 class="card__title">History</h2>
+        <p class="muted small">Everything about their lists and permission. Erase deletes it for good, for when someone asks you to delete their data.</p>
         {history.length ? (
+          <Pages items={history} row={45}>{(shown) => (
           <table class="table table--plain">
             <thead><tr><th>When</th><th>What</th><th>List</th><th>How</th></tr></thead>
             <tbody>
-              {history.map((e, i) => (
+              {shown.map((e, i) => (
                 <tr key={i}>
                   <td>{formatDate(e.created_at)}</td>
                   <td>{ACTION_LABELS[e.action]}</td>
@@ -160,16 +168,11 @@ function Detail({ contact, history, lists, reload }: {
               ))}
             </tbody>
           </table>
+          )}</Pages>
         ) : <p class="muted">Nothing recorded yet.</p>}
       </section>
-
-      <section class="danger-zone">
-        <div>
-          <strong>Erase this contact</strong>
-          <p class="muted small">For when someone asks you to delete their data.</p>
-        </div>
-        <Button variant="danger" onClick={erase}>Erase…</Button>
-      </section>
+        )],
+      ]} />
     </>
   );
 }
