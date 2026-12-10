@@ -768,3 +768,11 @@ details.guide p, details.guide li { font-size: 14px; }
 .box-record .ui-modal__body { padding-top: 4px; }
 .box-record .crumbs { display: none; }
 .box-record__actions { justify-content: flex-start; margin-bottom: 14px; }
+
+/* Help: one question open at a time, close together, as in Timekeeper */
+.help { display: grid; gap: 6px; }
+.help .card + .card { margin-top: 0; }
+.shell--app .content .help .card { padding: 8px 16px; }
+.help-answer { margin-top: 10px; }
+details.card summary { cursor: pointer; }
+.howto__more { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
