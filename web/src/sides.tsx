@@ -108,6 +108,7 @@ const HELP: Array<[start: RegExp, help: Help]> = [
   [/^\/settings/, {
     good: ['Your business name and address go at the bottom of every email. The law asks for them.', 'For colours, fonts and your logo: open an email, choose Look, then “Use for every new email”.'],
   }],
+  [/^\/help/, { good: ['Click a question to see its answer.'] }],
   [/^\/setup/, { good: ['Do these in order. Each one takes a few minutes.', 'You can stop and come back any time.'] }],
 ];
 
@@ -125,6 +126,7 @@ export function helpFor(path: string): PanelContent | undefined {
             <ul class="howto__good">{help.good.map((g) => <li key={g}>{g}</li>)}</ul>
           </>
         )}
+        {path !== '/help' && <p class="howto__more"><Link href="/help">More answers</Link></p>}
       </div>
     ),
   };

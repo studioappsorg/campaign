@@ -5,13 +5,14 @@ import { useEffect, useRef } from 'preact/hooks';
 import { RecordBox, recordPath, useScreen, type Opened } from '../recordbox';
 import { match, navigate, usePath } from '../router';
 import { CampaignEditor } from '../editor/CampaignEditor';
-import { Workspace } from '@studioapps/ui';
+import { openDrawer, Workspace } from '@studioapps/ui';
 import { AppBar } from '../nav';
 import { helpFor, useNextSteps } from '../sides';
 import { useSession } from '../session';
 import { Account } from './Account';
 import { AllAccounts, NoAccount } from './Accounts';
 import { GettingStarted } from './GettingStarted';
+import { Help } from './Help';
 import { CampaignReport } from './CampaignReport';
 import { ContactDetail } from './ContactDetail';
 import { Import } from './Import';
@@ -42,6 +43,7 @@ const ROUTES: Array<[string, (p: Params) => JSX.Element]> = [
   ['/account', () => <Account />],
   ['/accounts', () => <AllAccounts />],
   ['/setup', () => <GettingStarted />],
+  ['/help', () => <Help />],
 ];
 
 export function Shell() {
@@ -62,6 +64,8 @@ function opened(path: string): Opened | null {
 function AccountScreens() {
   const { session } = useSession();
   const rawPath = usePath();
+  // A link in a side panel (More answers, say) closes it on the way.
+  useEffect(() => openDrawer(null), [rawPath]);
   const record = opened(rawPath);
   const screen = useScreen(rawPath === '/' ? '/campaigns' : rawPath, record);
 
