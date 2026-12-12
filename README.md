@@ -40,7 +40,11 @@ signs people in, and its accounts and roles (Owner and User) are Campaign's. Set
   `{account}` for hosted addresses;
 - answers StudioHub at `/_studio/…` (manifest, health, provisioning, people, sync, and moving
   Campaign logins over), checking the hub's signed token against `STUDIO_HUB_URL`'s keys, and
-  uses `STUDIO_APP_CREDENTIAL` to fetch the user list and report its version.
+  uses `STUDIO_APP_CREDENTIAL` to fetch the user list and report its version;
+- loads StudioHub's Demo module's sample business into an empty account (`/_studio/accounts/{a}/demo`):
+  lists, contacts and six months of sent newsletters, written straight into the database as if
+  they'd been sent. Nothing is sent; a campaign the sample has scheduled goes out when its time
+  comes, to the demo's mail sink.
 
 | Variable | Meaning |
 | --- | --- |
