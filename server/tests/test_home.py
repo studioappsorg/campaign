@@ -114,7 +114,7 @@ def test_the_manifest_declares_home(client: TestClient) -> None:
     assert [e["type"] for e in manifest["events"]] == ["campaign.sent", "subscriber.unsubscribed"]
 
 
-def test_figures_and_attention(client: TestClient, account: Path) -> None:
+def test_figures_and_attention(client: TestClient, account: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conn = connect(account)
     try:
         figures = home.stats(conn, AT)
@@ -135,6 +135,11 @@ def test_figures_and_attention(client: TestClient, account: Path) -> None:
     assert client.get("/_studio/accounts/acme-bakery/stats").status_code == 401
     assert set(client.get("/_studio/accounts/acme-bakery/stats", headers=signed).json()["stats"]) == set(
         figures
+    )
+    # The hub asks about now; these events happened the week before AT.
+    real = home.attention
+    monkeypatch.setattr(
+        home, "attention", lambda conn, base_path="", at=None: real(conn, base_path, at or AT)
     )
     reply = client.get("/_studio/accounts/acme-bakery/attention?user=usr_ada", headers=signed)
     assert reply.status_code == 200 and any(i["key"] == "complaints" for i in reply.json()["items"])

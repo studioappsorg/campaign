@@ -80,6 +80,8 @@ MANIFEST: dict[str, Any] = {
         *MANIFEST_ACTIONS,
     ],
     # Contract 2: StudioHub's Home (design §7): figures, things needing attention, activity.
+    # It loads the Demo module's sample business (demo.py).
+    "demo": {"format": 1},
     "stats": [{**s, "link": f"/{SLUG}{s['link']}"} for s in HOME_STATS],
     "attention": True,
     "search": True,
@@ -492,6 +494,47 @@ def studio_router(settings: Settings, keys: HubKeys) -> APIRouter:
             main.close()
         ensure_account(settings, account_id, account)
         return connect(tenancy.place(settings, account_id).database_path)
+
+    # The Demo module's sample business (demo.py; StudioHub README "Demo accounts").
+
+    @router.get("/accounts/{account}/demo", dependencies=signed)
+    def demo_status(account: str) -> dict[str, Any]:
+        from . import demo
+
+        conn = account_db(account)
+        try:
+            return {"empty": demo.is_empty(conn), "format": demo.FORMAT}
+        finally:
+            conn.close()
+
+    @router.post("/accounts/{account}/demo/load", dependencies=signed)
+    def demo_load(account: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Writes the account's sample lists, contacts and campaigns in one go. Without `replace`
+        it must be empty."""
+        from . import demo
+
+        main = main_db()
+        try:
+            account_id = account_by_name(main, account)
+        finally:
+            main.close()
+        ensure_account(settings, account_id, account)
+        where = tenancy.place(settings, account_id)
+        conn = connect(where.database_path)
+        try:
+            with transaction(conn):
+                if body.get("replace"):
+                    demo.clear(conn)
+                elif not demo.is_empty(conn):
+                    raise ProblemError(409, "not-empty", "This account already has contacts or campaigns")
+                try:
+                    return demo.load(conn, settings, where, body)
+                except ProblemError:
+                    raise
+                except (demo.DemoError, KeyError, TypeError, ValueError, sqlite3.IntegrityError) as exc:
+                    raise ProblemError(422, "bad-demo", f"The sample data isn't valid: {exc}") from exc
+        finally:
+            conn.close()
 
     @router.get("/accounts/{account}/stats", dependencies=signed)
     def get_stats(account: str) -> dict[str, Any]:
