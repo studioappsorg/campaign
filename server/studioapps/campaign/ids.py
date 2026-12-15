@@ -18,6 +18,7 @@ PREFIXES: Final = {
     "user": "usr",
     "asset": "ast",
     "account": "acc",
+    "factor": "mfa",
 }
 
 

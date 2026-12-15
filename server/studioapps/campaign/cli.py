@@ -175,6 +175,28 @@ def _create_key(args: argparse.Namespace) -> int:
     return 0
 
 
+def _two_step_off(args: argparse.Namespace) -> int:
+    """Clear a locked-out login's two-step sign-in and passkeys (StudioHub F9)."""
+    from . import twostep
+    from .schemas import normalise_email
+
+    settings = Settings.from_env()
+    migrate(settings)
+    conn = connect(settings.database_path)
+    try:
+        row = conn.execute("SELECT id FROM users WHERE email = ?", (normalise_email(args.email),)).fetchone()
+        if row is None:
+            print("No login with that email.", file=sys.stderr)
+            return 1
+        with transaction(conn):
+            gone = twostep.clear(conn, row["id"])
+    finally:
+        conn.close()
+    plural = "s" if gone != 1 else ""
+    print(f"Cleared {gone} two-step method{plural} for {args.email}. They can log in with their password.")
+    return 0
+
+
 def _reset_password(args: argparse.Namespace) -> int:
     import secrets
 
@@ -400,6 +422,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     reset.add_argument("--email", required=True)
     reset.set_defaults(run=_reset_password)
+    off = commands.add_parser("two-step-off", help="Clear a locked-out login's two-step sign-in and passkeys")
+    off.add_argument("email")
+    off.set_defaults(run=_two_step_off)
 
     revoke = commands.add_parser("revoke-api-key", help="Revoke an API key")
     revoke.add_argument("key_id")
