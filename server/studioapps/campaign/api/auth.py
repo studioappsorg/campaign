@@ -5,13 +5,14 @@ administrator and the owner of its first account."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Cookie, Request, Response
 from pydantic import EmailStr, Field
 
-from .. import accounts, registration, tenancy
+from .. import accounts, registration, tenancy, twostep
 from ..config import Settings
 from ..db import transaction
 from ..deps import MainDb, UserPrincipal
@@ -166,6 +167,11 @@ def login(body: Login, request: Request, response: Response, conn: MainDb) -> di
         throttle.failed(*keys)
         raise ProblemError(401, "bad-login", "Wrong email or password", None)
     throttle.succeeded(keys[0])
+    found = twostep.methods(conn, user["id"])
+    if found:  # a second step before there's a session (StudioHub F9)
+        with transaction(conn):
+            step = twostep.start(conn, user["id"], "second")
+        return {"two_step": {"token": step, "methods": found}}
     with transaction(conn):
         token = accounts.start_session(conn, user["id"])
     _set_cookie(response, request, token)
@@ -282,3 +288,153 @@ def accept(body: AcceptIn, request: Request, response: Response, conn: MainDb) -
         request.app.state.settings, conn, body.token, body.name.strip(), body.password, body.account.strip()
     )
     return _signed_in(request, response, conn, user_id)
+
+
+# ---------------------------------------------------------------------------
+# Two-step sign-in and passkeys (StudioHub F9; twostep.py)
+
+
+class StepIn(Strict):
+    token: Token
+
+
+class MaybeStep(Strict):
+    token: Token | None = None
+
+
+class CodeIn(StepIn):
+    code: Annotated[str, Field(min_length=1, max_length=40)]
+
+
+class PasskeyIn(StepIn):
+    answer: dict[str, Any]
+    name: Annotated[str, Field(max_length=60)] = ""
+
+
+def _step(conn: sqlite3.Connection, token: str, *purposes: str) -> sqlite3.Row:
+    try:
+        return twostep.load(conn, token, *purposes)
+    except twostep.StepProblem as exc:
+        raise ProblemError(401, "two-step", str(exc), None) from exc
+
+
+def _finish(
+    conn: sqlite3.Connection, request: Request, response: Response, step: sqlite3.Row, user_id: str
+) -> dict[str, Any]:
+    with transaction(conn):
+        twostep.finish(conn, step)
+        token = accounts.start_session(conn, user_id)
+    _set_cookie(response, request, token)
+    return _session_me(conn, token)
+
+
+@router.post("/login/code", summary="Finish logging in with an authenticator or recovery code")
+def login_code(body: CodeIn, request: Request, response: Response, conn: MainDb) -> dict[str, Any]:
+    step = _step(conn, body.token, "second")
+    with transaction(conn):
+        how = twostep.check_code(conn, step["user_id"], body.code)
+        if how is None:
+            twostep.failed(conn, step)
+    if how is None:
+        raise ProblemError(401, "bad-code", "That code isn't right", None)
+    return _finish(conn, request, response, step, step["user_id"])
+
+
+@router.post("/login/passkey/options", summary="Ask the device for a passkey to log in with")
+def login_passkey_options(body: MaybeStep, request: Request, conn: MainDb) -> dict[str, Any]:
+    settings: Settings = request.app.state.settings
+    with transaction(conn):
+        if body.token:
+            step = _step(conn, body.token, "second")
+            options = twostep.sign_in_options(settings, conn, step["user_id"])
+            twostep.set_challenge(conn, step, options.challenge)
+            token = body.token
+        else:
+            options = twostep.sign_in_options(settings, conn, None)
+            token = twostep.start(conn, None, "passkey_sign_in", challenge=options.challenge)
+    return {"options": json.loads(options.json), "token": token}
+
+
+@router.post("/login/passkey", summary="Log in with the passkey the device gave")
+def login_passkey(body: PasskeyIn, request: Request, response: Response, conn: MainDb) -> dict[str, Any]:
+    settings: Settings = request.app.state.settings
+    step = _step(conn, body.token, "second", "passkey_sign_in")
+    try:
+        with transaction(conn):
+            user_id = twostep.check_passkey(settings, conn, step["challenge"], body.answer, step["user_id"])
+    except twostep.StepProblem as exc:
+        raise ProblemError(401, "two-step", str(exc), None) from exc
+    return _finish(conn, request, response, step, user_id)
+
+
+@router.get("/two-step", summary="Your two-step sign-in and passkeys")
+def two_step_status(conn: MainDb, person: UserPrincipal) -> dict[str, Any]:
+    return twostep.status(conn, person.id)
+
+
+@router.post("/two-step/authenticator", summary="Start adding an authenticator app")
+def add_authenticator(conn: MainDb, person: UserPrincipal) -> dict[str, Any]:
+    email = conn.execute("SELECT email FROM users WHERE id = ?", (person.id,)).fetchone()["email"]
+    offer = twostep.authenticator_offer(email)
+    with transaction(conn):
+        token = twostep.start(conn, person.id, "add", secret=offer["secret"])
+    return {**offer, "token": token}
+
+
+@router.post("/two-step/authenticator/confirm", summary="Keep the authenticator app once its code is right")
+def confirm_authenticator(body: CodeIn, conn: MainDb, person: UserPrincipal) -> dict[str, Any]:
+    step = _step(conn, body.token, "add")
+    if step["user_id"] != person.id or not step["secret"]:
+        raise ProblemError(401, "two-step", "Start adding the authenticator app again", None)
+    try:
+        with transaction(conn):
+            codes = twostep.add_authenticator(conn, person.id, step["secret"], body.code)
+            twostep.finish(conn, step)
+    except twostep.StepProblem as exc:
+        with transaction(conn):
+            twostep.failed(conn, step)
+        raise ProblemError(422, "two-step", str(exc), None) from exc
+    return {**twostep.status(conn, person.id), "recovery_codes": codes}
+
+
+@router.post("/two-step/passkeys/options", summary="Ask the device for a new passkey")
+def add_passkey_options(request: Request, conn: MainDb, person: UserPrincipal) -> dict[str, Any]:
+    user = conn.execute("SELECT id, email, name FROM users WHERE id = ?", (person.id,)).fetchone()
+    options = twostep.passkey_options(request.app.state.settings, conn, user)
+    with transaction(conn):
+        token = twostep.start(conn, person.id, "add", challenge=options.challenge)
+    return {"options": json.loads(options.json), "token": token}
+
+
+@router.post("/two-step/passkeys", summary="Keep the new passkey")
+def add_passkey(body: PasskeyIn, request: Request, conn: MainDb, person: UserPrincipal) -> dict[str, Any]:
+    step = _step(conn, body.token, "add")
+    if step["user_id"] != person.id or not step["challenge"]:
+        raise ProblemError(401, "two-step", "Start adding the passkey again", None)
+    try:
+        with transaction(conn):
+            codes = twostep.add_passkey(
+                request.app.state.settings, conn, person.id, step["challenge"], body.answer, body.name
+            )
+            twostep.finish(conn, step)
+    except twostep.StepProblem as exc:
+        raise ProblemError(422, "two-step", str(exc), None) from exc
+    return {**twostep.status(conn, person.id), "recovery_codes": codes}
+
+
+@router.delete("/two-step/factors/{factor_id}", summary="Remove an authenticator app or a passkey")
+def remove_factor(factor_id: str, conn: MainDb, person: UserPrincipal) -> dict[str, Any]:
+    try:
+        with transaction(conn):
+            twostep.remove(conn, person.id, factor_id)
+    except twostep.StepProblem as exc:
+        raise ProblemError(404, "not-found", str(exc), None) from exc
+    return twostep.status(conn, person.id)
+
+
+@router.post("/two-step/recovery-codes", summary="New recovery codes (the old ones stop working)")
+def new_codes(conn: MainDb, person: UserPrincipal) -> dict[str, Any]:
+    if not twostep.methods(conn, person.id):
+        raise ProblemError(422, "two-step", "Add an authenticator app or a passkey first", None)
+    with transaction(conn):
+        return {"recovery_codes": twostep.new_recovery_codes(conn, person.id)}
