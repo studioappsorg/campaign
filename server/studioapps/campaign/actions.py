@@ -25,6 +25,32 @@ from .schemas import ConsentIn, normalise_email
 
 _EMAIL = {"type": "string", "format": "email", "maxLength": 320}
 
+
+_PAGE = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "after": {"type": "string", "maxLength": 100},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 500},
+    },
+}
+_LINKS = {
+    "type": "object",
+    "required": ["links"],
+    "additionalProperties": False,
+    "properties": {
+        "links": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+                "type": "object",
+                "required": ["email", "contact_id"],
+                "properties": {"email": _EMAIL, "contact_id": {"type": "string", "maxLength": 40}},
+            },
+        }
+    },
+}
+
 MANIFEST_ACTIONS: list[dict[str, Any]] = [
     {
         "id": "list.subscribe",
@@ -72,6 +98,9 @@ MANIFEST_ACTIONS: list[dict[str, Any]] = [
         },
         "returns": ["id", "status"],
     },
+    # StudioHub's "Bring in existing contacts" (F10): everyone Campaign knows, in the shared shape.
+    {"id": "people.list", "name": "List people", "input": _PAGE, "returns": ["people", "next"]},
+    {"id": "people.link", "name": "Keep people's Contact ids", "input": _LINKS, "returns": ["linked"]},
 ]
 
 UNSUBSCRIBED_EXAMPLE: dict[str, Any] = {
@@ -160,10 +189,44 @@ def notification_send(conn: sqlite3.Connection, given: dict[str, Any]) -> dict[s
     return {"id": mail_id, "status": "waiting"}
 
 
+def people_list(conn: sqlite3.Connection, given: dict[str, Any]) -> dict[str, Any]:
+    """A page of contacts, by email, in the shared Person shape (StudioHub design §4.4)."""
+    after = _text(given, "after", 320)
+    limit = max(1, min(int(given.get("limit") or 200), 500))
+    rows = conn.execute(
+        "SELECT email, first_name, last_name, hub_contact_id FROM contacts WHERE email > ?"
+        " ORDER BY email LIMIT ?",
+        (after, limit + 1),
+    ).fetchall()
+    people = [
+        {
+            "email": r["email"],
+            "name": f"{r['first_name']} {r['last_name']}".strip(),
+            **({"contact_id": r["hub_contact_id"]} if r["hub_contact_id"] else {}),
+        }
+        for r in rows[:limit]
+    ]
+    return {"people": people, "next": rows[limit - 1]["email"] if len(rows) > limit else None}
+
+
+def people_link(conn: sqlite3.Connection, given: dict[str, Any]) -> dict[str, Any]:
+    linked = 0
+    for link in given.get("links") or []:
+        email = normalise_email(str(link.get("email") or ""))
+        contact_id = str(link.get("contact_id") or "")[:40]
+        if email and contact_id:
+            linked += conn.execute(
+                "UPDATE contacts SET hub_contact_id = ? WHERE email = ?", (contact_id, email)
+            ).rowcount
+    return {"linked": linked}
+
+
 ACTIONS: dict[str, Callable[[sqlite3.Connection, dict[str, Any]], dict[str, Any]]] = {
     "list.subscribe": list_subscribe,
     "contact.suppress": contact_suppress,
     "notification.send": notification_send,
+    "people.list": people_list,
+    "people.link": people_link,
 }
 
 
