@@ -146,3 +146,23 @@ def test_a_hosted_signup_form_sends_to_campaign_not_the_hub(client: TestClient) 
     assert '<form method="post">' in page.text and 'action="/f/' not in page.text
     sent = client.post(f"/mail/f/{list_id}", data={"email": "nope"}, headers=public())
     assert sent.status_code == 400 and '<form method="post">' in sent.text
+
+
+def test_people_list_and_link_for_bring_in(client: TestClient) -> None:
+    """StudioHub F10: "Bring in existing contacts" pages through Campaign's people and tells it
+    their Contact ids."""
+    list_id = news(client)
+    for i, email in enumerate(["sam@example.com", "al@example.com", "jo@example.com"]):
+        body = {"list_id": list_id, "email": email, "first_name": f"P{i}", "consent_source": "test"}
+        assert act(client, "list.subscribe", body, f"run_09:{i}").status_code == 200
+    first = act(client, "people.list", {"limit": 2}, "list:0").json()
+    assert [p["email"] for p in first["people"]] == ["al@example.com", "jo@example.com"]
+    assert first["people"][0]["name"] == "P1" and "contact_id" not in first["people"][0]
+    rest = act(client, "people.list", {"limit": 2, "after": first["next"]}, "list:1").json()
+    assert [p["email"] for p in rest["people"]] == ["sam@example.com"] and rest["next"] is None
+    linked = act(
+        client, "people.link", {"links": [{"email": "SAM@example.com", "contact_id": "per_1"}]}, "link:0"
+    )
+    assert linked.json() == {"linked": 1}
+    again = act(client, "people.list", {}, "list:2").json()
+    assert next(p for p in again["people"] if p["email"] == "sam@example.com")["contact_id"] == "per_1"

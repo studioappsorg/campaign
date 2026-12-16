@@ -58,7 +58,8 @@ def test_the_manifest_says_contract_2(client: TestClient) -> None:
     assert manifest["contract"] == 2
     assert manifest["uses_settings"] == ["profile", "branding", "regional", "sending", "roles"]
     assert [a["id"] for a in manifest["actions"]] == [
-        "notifications.send", "list.subscribe", "contact.suppress", "notification.send",
+        "notifications.send", "list.subscribe", "contact.suppress", "notification.send", "people.list",
+        "people.link",
     ]  # fmt: skip
 
 
