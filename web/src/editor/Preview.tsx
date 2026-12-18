@@ -10,6 +10,7 @@
  * and follows it when the panels are resized.
  */
 
+import { toCss } from '@studioapps/ui';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api, type CampaignDocument, type RenderedEmail } from '../api';
@@ -205,8 +206,11 @@ function reveal(frame: HTMLIFrameElement, selected: string): boolean {
   const el = doc?.querySelector(`.ms-s-${CSS.escape(cssId(selected))}`);
   const canvas = frame.closest('.editor__canvas');
   if (!el || !canvas) return false;
-  const view = canvas.getBoundingClientRect();
-  const top = frame.getBoundingClientRect().top + el.getBoundingClientRect().top;
+  // In the app's own pixels: the frame and canvas are measured on the screen, which differs
+  // when the app is scaled to fit; what's inside the frame is in its own (the same as the app's).
+  const rect = canvas.getBoundingClientRect();
+  const view = { top: toCss(rect.top), bottom: toCss(rect.bottom) };
+  const top = toCss(frame.getBoundingClientRect().top) + el.getBoundingClientRect().top;
   const bottom = top + el.getBoundingClientRect().height;
   const margin = 24;
   if (top < view.top + margin) {
