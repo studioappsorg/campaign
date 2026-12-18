@@ -147,13 +147,13 @@ a.brand--link:hover .brand__accent { text-decoration: underline; }
 
 /* ---- Login and setup --------------------------------------------------- */
 
-.auth { display: grid; place-items: center; min-height: calc(100dvh - var(--studiohub-bar, 0px)); padding: 24px; }
+.auth { display: grid; place-items: center; min-height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); padding: 24px; }
 .auth__card { display: flex; flex-direction: column; gap: 16px; width: min(420px, 100%); padding: 32px; }
 .auth__card h1 { font-size: 22px; letter-spacing: -0.3px; }
 
 /* ---- Signed-in layout -------------------------------------------------- */
 
-.shell { display: flex; flex-direction: column; min-height: calc(100dvh - var(--studiohub-bar, 0px)); }
+.shell { display: flex; flex-direction: column; min-height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); }
 
 /* The app bar: logo, sections, setup reminder and account, across the top of every screen. */
 .app-bar {
@@ -388,7 +388,7 @@ textarea.code {
 
 /* The bars and any notices take what they need; the panels and preview always fill the
    rest of the window's height, whatever is in them. */
-.editor { display: flex; flex-direction: column; height: 100vh; height: calc(100dvh - var(--studiohub-bar, 0px)); overflow: hidden; }
+.editor { display: flex; flex-direction: column; height: calc(100 * var(--ui-vh, 1vh)); height: calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px)); overflow: hidden; }
 .editor > * { flex: none; }
 .editor > .editor__body { flex: 1 1 auto; }
 
@@ -528,7 +528,7 @@ body.is-resizing iframe { pointer-events: none; }
   .editor__bar { flex-wrap: wrap; }
   .editor__body { grid-template-columns: 1fr; }
   .splitter { display: none; }
-  .editor__canvas { height: 70vh; }
+  .editor__canvas { height: calc(70 * var(--ui-vh, 1vh)); }
   .editor__panel--left, .editor__panel--right { border: 0; border-top: 1px solid var(--ui-border); }
 }
 
@@ -710,7 +710,7 @@ details.guide p, details.guide li { font-size: 14px; }
 .editor__panel .field { gap: 3px; }
 .editor__panel .field input:not([type="color"]), .editor__panel .field select { padding: 7px 10px; }
 .editor__panel .form { gap: 10px; }
-.editor__panel .field textarea { min-height: 60px; height: clamp(60px, calc(100dvh - var(--studiohub-bar, 0px) - 540px), 300px); padding: 8px 10px; }
+.editor__panel .field textarea { min-height: 60px; height: clamp(60px, calc(calc(100 * var(--ui-vh, 1dvh)) - var(--studiohub-bar, 0px) - 540px), 300px); padding: 8px 10px; }
 .editor__panel .field .merge-menu { padding: 2px 4px; max-width: 110px; }
 .writing-tools { display: flex; gap: 4px; }
 .writing-tools button { padding: 3px 9px; border: 1px solid var(--ui-input-border); border-radius: 7px; background: var(--ui-surface); font-size: 13px; cursor: pointer; }
@@ -740,7 +740,7 @@ details.guide p, details.guide li { font-size: 14px; }
 .block-tools button:disabled { opacity: .35; cursor: default; }
 .canvas-hint { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; align-items: center; gap: 14px; padding: 8px 14px; background: var(--ui-accent); color: #fff; font-size: 14px; }
 .canvas-hint button { padding: 3px 12px; border: 1px solid rgba(255, 255, 255, .6); border-radius: 999px; background: none; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
-.editor-message-bar { position: fixed; z-index: 60; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: 90vw; padding: 10px 16px; border-radius: 10px; background: #1e2532; color: #fff; font-size: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .35); }
+.editor-message-bar { position: fixed; z-index: 60; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: calc(90 * var(--ui-vw, 1vw)); padding: 10px 16px; border-radius: 10px; background: #1e2532; color: #fff; font-size: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .35); }
 .editor-message-bar.is-bad { background: #8f2a22; }
 .editor-message-bar button { padding: 2px 8px; border: 0; background: none; color: #a9c7ff; font-weight: 700; cursor: pointer; }
 @media (max-width: 1180px) and (min-width: 861px) { .editor__bar { gap: 10px; } .editor__controls { gap: 6px; } .editor__controls .btn { padding: 7px 10px; } }
@@ -763,7 +763,7 @@ details.guide p, details.guide li { font-size: 14px; }
 @media (max-width: 760px) { .app-bar__user { flex-wrap: wrap; } }
 
 /* A record opened from a list, in a box over it (recordbox.tsx). */
-.ui-modal.box-record { width: min(1080px, 96vw); height: min(860px, 92dvh); }
+.ui-modal.box-record { width: min(1080px, calc(96 * var(--ui-vw, 1vw))); height: min(860px, calc(92 * var(--ui-vh, 1dvh))); }
 .ui-modal.box-record[open] { display: flex; flex-direction: column; }
 .box-record .ui-modal__body { padding-top: 4px; }
 .box-record .crumbs { display: none; }
